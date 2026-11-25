@@ -38,16 +38,16 @@ final class AgentConsentCore {
     /// Draws the user's attention to a question nothing on screen shows.
     var requestAttention: () -> Void = {}
     /// A question's surface went away (all windows closed): it is never answered by absence, it waits
-    /// in a notification whose tap reopens a surface at it.
-    var presentAsNotification: (_ requestId: String, _ request: [String: Any]) -> Void = { _, _ in }
+    /// in a notification whose tap reopens a surface at it. False when even the notification cannot post.
+    var presentAsNotification: (_ requestId: String, _ request: [String: Any]) async -> Bool = { _, _ in true }
     /// Drops a question from the surfaces without an answer: its caller gave up on it. The driver
     /// clears its drawers and notification here.
     var withdraw: (_ requestId: String) -> Void = { _ in }
 
     /// Asks the user the question `request` describes for client `key` (its name and identity, so two
     /// connections of one client share it). Answered with `.allowed`/`.denied` from a surface, `.expired`
-    /// past `timeout` or on withdrawal, `.unavailable` when nothing could present it (`canPresent` says
-    /// the surfaces are gone and only the notification holds the question).
+    /// past `timeout` or on withdrawal, `.unavailable` when nothing could present it and even its
+    /// notification could not post.
     func ask(_ key: String, request: [String: Any], tabId: UUID?, timeout: TimeInterval, canPresent: Bool = true) async -> ConsentAnswer {
         let requestId = UUID().uuidString
         var shown = request
@@ -76,7 +76,9 @@ final class AgentConsentCore {
     /// `notify` holds the question in a notification (nothing on screen could present it), whose tap
     /// reopens a surface; it is never answered by absence.
     private func waitForAnswer(requestId: String, shown: [String: Any], tabId: UUID?, timeout: TimeInterval, notify: Bool) async -> ConsentAnswer? {
-        if notify { presentAsNotification(requestId, shown) } else {
+        if notify {
+            guard await presentAsNotification(requestId, shown) else { return .unavailable }
+        } else {
             present(requestId, shown)
             requestAttention()
         }
