@@ -1866,7 +1866,9 @@ extension WKWebViewTab: WKNavigationDelegate {
             return .cancel
         }
 
-        if isMainFrame, navigationAction.navigationType == .linkActivated, let url, url.scheme == "https" || url.scheme == "http",
+        // Shift-click peeks a link in any frame, as Command-click opens one; a pinned tab's own peeks are the page's links.
+        if isMainFrame || navigationAction.modifierFlags.contains(.shift),
+           navigationAction.navigationType == .linkActivated, let url, url.scheme == "https" || url.scheme == "http",
            delegate?.tab(self, peeksLink: url, modifierFlags: navigationAction.modifierFlags) == true {
             return .cancel
         }

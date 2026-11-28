@@ -1003,6 +1003,7 @@
     "unmuteMicrophone": "Wyłącz wyciszenie mikrofonu",
     "sharingScreen": "Udostępnianie ekranu",
     "popupOpen": "Otwarte wyskakujące okno",
+    "peekOpen": "Otwarty podgląd",
     "mute": "Wycisz",
     "unmute": "Wyłącz wyciszenie",
     "memory": "Pamięć ≈ {value}",
@@ -1762,7 +1763,9 @@
     }
   },
   "hoverLinkBar": {
-    "backgroundTab": "karta w tle"
+    "backgroundTab": "karta w tle",
+    "newTab": "nowa karta",
+    "peek": "podgląd"
   },
   "spaceMoveHint": {
     "moveTo": "Przenieś do {name}",

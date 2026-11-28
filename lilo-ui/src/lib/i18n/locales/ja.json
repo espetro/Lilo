@@ -1003,6 +1003,7 @@
     "unmuteMicrophone": "マイクの消音を解除",
     "sharingScreen": "画面を共有中",
     "popupOpen": "ポップアップ表示中",
+    "peekOpen": "プレビュー表示中",
     "mute": "消音",
     "unmute": "消音を解除",
     "memory": "メモリ ≈ {value}",
@@ -1762,7 +1763,9 @@
     }
   },
   "hoverLinkBar": {
-    "backgroundTab": "バックグラウンドのタブ"
+    "backgroundTab": "バックグラウンドのタブ",
+    "newTab": "新規タブ",
+    "peek": "プレビュー"
   },
   "spaceMoveHint": {
     "moveTo": "{name}に移動",

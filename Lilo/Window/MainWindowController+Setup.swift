@@ -200,6 +200,7 @@ extension MainWindowController {
         for popup in pagePopups.values where context.browserState.owningSpaceId(forTab: popup.openerTabId) == tabManager.currentSpaceId {
             popup.window?.backgroundColor = resolvedColor
             popup.engine.applyPageBackgroundColor(surfaceColor)
+            popup.peekView?.surfaceColor = surfaceColor
         }
         for little in littleWindows.values where little.spaceId == tabManager.currentSpaceId {
             little.window.backgroundColor = resolvedColor

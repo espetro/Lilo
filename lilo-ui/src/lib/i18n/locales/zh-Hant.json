@@ -1003,6 +1003,7 @@
     "unmuteMicrophone": "取消麥克風靜音",
     "sharingScreen": "正在分享螢幕",
     "popupOpen": "彈出式視窗已開啟",
+    "peekOpen": "預覽已開啟",
     "mute": "靜音",
     "unmute": "取消靜音",
     "memory": "記憶體 ≈ {value}",
@@ -1762,7 +1763,9 @@
     }
   },
   "hoverLinkBar": {
-    "backgroundTab": "背景分頁"
+    "backgroundTab": "背景分頁",
+    "newTab": "新分頁",
+    "peek": "預覽"
   },
   "spaceMoveHint": {
     "moveTo": "移至 {name}",

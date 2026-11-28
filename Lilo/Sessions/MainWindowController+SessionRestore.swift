@@ -114,7 +114,9 @@ extension MainWindowController {
         if let point, let size = window?.frame.size, let screenHeight = NSScreen.screens.first?.frame.height {
             frame = NSRect(x: point.x - 40, y: screenHeight - point.y - size.height + 20, width: size.width, height: size.height)
         }
-        return context.openWindow(on: spaceId, opening: .tab(tabId), frame: frame)
+        let opened = context.openWindow(on: spaceId, opening: .tab(tabId), frame: frame)
+        handOverPeeks(of: tabId, to: opened)
+        return opened
     }
 
     func preferredProfileIdForRestore() -> UUID? {

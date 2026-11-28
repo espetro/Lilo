@@ -1003,6 +1003,7 @@
     "unmuteMicrophone": "Unmute microphone",
     "sharingScreen": "Sharing screen",
     "popupOpen": "Popup open",
+    "peekOpen": "Peek open",
     "mute": "Mute",
     "unmute": "Unmute",
     "memory": "Memory ≈ {value}",
@@ -1762,7 +1763,9 @@
     }
   },
   "hoverLinkBar": {
-    "backgroundTab": "background tab"
+    "backgroundTab": "background tab",
+    "newTab": "new tab",
+    "peek": "Peek"
   },
   "spaceMoveHint": {
     "moveTo": "Move to {name}",
