@@ -452,3 +452,32 @@ scenarios.push(
 	{ name: "plugins-enable-light", world: pluginsWorld(), run: (page) => pluginEnable(page, true) },
 	{ name: "plugins-enable-dark", colorScheme: "dark", world: pluginsWorld(), run: (page) => pluginEnable(page, true) },
 );
+
+// A favorite and a tab each with a Peek open, and Shift held over a link.
+const peekWorld = (sidebarRail = false): FakeHostWorld => {
+	const world = initialWorld();
+	const favorites = Array.from({ length: 4 }, (_, index) => `tab-favorite-${index}`);
+	world.tabsBySpace[SPACE_1].push(...favorites.map((id) => tab(id, SPACE_1, { isBookmarked: true })));
+	world.treeItemsBySpace[SPACE_1].push(...favorites.map((id, index) => treeItem(id, SPACE_1, 10 + index, "bookmarked")));
+	const peeking = { hasPopup: true, hasPeek: true };
+	world.tabsBySpace[SPACE_1] = world.tabsBySpace[SPACE_1].map((entry) =>
+		entry.id === "tab-beta" || entry.id === "tab-favorite-1" ? { ...entry, ...peeking } : entry,
+	);
+	return { ...world, sidebarRail };
+};
+
+async function shiftHoverLink(page: Page) {
+	await receive(page, [
+		{ event: "hoveredLinkChanged", href: "https://example.com/article" },
+		{ event: "linkModifiersChanged", command: false, shift: true },
+	]);
+	await expect(page.locator(".hover-link-bar")).toBeVisible();
+	await page.waitForTimeout(600);
+}
+
+scenarios.push(
+	{ name: "peek-marks-light", world: peekWorld(), run: shiftHoverLink },
+	{ name: "peek-marks-dark", colorScheme: "dark", world: peekWorld(), run: shiftHoverLink },
+	{ name: "peek-marks-rail-light", world: peekWorld(true), run: shiftHoverLink },
+	{ name: "peek-marks-rail-dark", colorScheme: "dark", world: peekWorld(true), run: shiftHoverLink },
+);
