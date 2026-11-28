@@ -48,6 +48,8 @@ final class PagePopupController: NSObject, NSWindowDelegate {
         header.onOpenInSplit = { [weak self] in self?.openAsTab(inSplit: true) }
         header.onClose = { [weak self] in self?.requestClose() }
         peekView?.onDismiss = { [weak self] in self?.requestClose() }
+        // The Peek belongs to its tab: the sidebar and the address bar switch away from it and leave it there.
+        peekView?.staysOverChrome = true
         if peekView == nil { showWindow(contentSize: contentSize, topLeft: topLeft, parent: parent) }
         observations = [
             engine.wkWebView.observe(\.estimatedProgress) { [weak self] _, _ in MainActor.assumeIsolated { self?.refreshProgress() } },
@@ -426,7 +428,8 @@ final class PopupHeaderView: NSView {
 }
 
 /// A peek over the content: a dimmed backdrop and a centered card with the page, or any view that
-/// brings its own header. Esc and a click outside the card, on the backdrop or the chrome, dismiss it.
+/// brings its own header. Esc and a click outside the card, on the backdrop or (unless `staysOverChrome`)
+/// the chrome, dismiss it.
 @MainActor
 final class PagePeekView: NSView {
     private static let headerHeight: CGFloat = 44
@@ -434,12 +437,19 @@ final class PagePeekView: NSView {
     private static let cornerRadius: CGFloat = 14
 
     var onDismiss: (() -> Void)?
+    /// A click on the chrome, and a key typed in it, leave the peek where it is.
+    var staysOverChrome = false
+    /// What the card shows until its content paints: without it a loading page is see-through.
+    var surfaceColor: NSColor? {
+        get { clip.surfaceColor }
+        set { clip.surfaceColor = newValue }
+    }
 
     private let header: NSView?
     private let content: NSView
     private let preferredSize: NSSize
     private let card = FlippedView()
-    private let clip = FlippedView()
+    private let clip = PeekClipView()
     private let headerBackground = NSVisualEffectView()
     private var keyMonitor: Any?
     private var clickMonitor: Any?
@@ -558,7 +568,8 @@ final class PagePeekView: NSView {
             let location = event.locationInWindow
             MainActor.assumeIsolated {
                 guard let self, unsafe eventWindow === self.window,
-                      !self.card.frame.contains(self.convert(location, from: nil)) else { return }
+                      !self.card.frame.contains(self.convert(location, from: nil)),
+                      !self.staysOverChrome || self.isOnBackdrop(location) else { return }
                 self.onDismiss?()
             }
             return event
@@ -567,7 +578,7 @@ final class PagePeekView: NSView {
             guard event.keyCode == 53 else { return event }
             let eventWindow = event.window
             let dismissed = MainActor.assumeIsolated {
-                guard let self, unsafe eventWindow === self.window,
+                guard let self, unsafe eventWindow === self.window, !self.isTypingElsewhere,
                       unsafe (self.window?.firstResponder as? NSTextInputClient)?.hasMarkedText() != true else { return false }
                 self.onDismiss?()
                 return true
@@ -575,10 +586,38 @@ final class PagePeekView: NSView {
             return dismissed ? nil : event
         }
     }
+
+    /// Whether the dimmed backdrop is what a click at `windowPoint` hits, with no chrome drawn over it.
+    private func isOnBackdrop(_ windowPoint: NSPoint) -> Bool {
+        guard let root = unsafe window?.contentView else { return false }
+        return root.hitTest(unsafe root.superview?.convert(windowPoint, from: nil) ?? windowPoint) === self
+    }
+
+    /// The command bar or another field of the chrome has the keyboard: Esc is its own.
+    private var isTypingElsewhere: Bool {
+        guard staysOverChrome, let focused = unsafe window?.firstResponder as? NSView else { return false }
+        return !focused.isDescendant(of: self)
+    }
 }
 
 private final class FlippedView: NSView {
     override var isFlipped: Bool { true }
+}
+
+/// The card's rounded clip: its surface and hairline edge, layer colors that follow the appearance.
+private final class PeekClipView: NSView {
+    var surfaceColor: NSColor? {
+        didSet { needsDisplay = true }
+    }
+
+    override var isFlipped: Bool { true }
+    override var wantsUpdateLayer: Bool { true }
+
+    override func updateLayer() {
+        layer?.backgroundColor = surfaceColor?.cgColor
+        layer?.borderColor = NSColor.separatorColor.cgColor
+        layer?.borderWidth = 1
+    }
 }
 
 /// The host's rounded backdrop; a layer color, so it follows the appearance through `updateLayer`.

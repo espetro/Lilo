@@ -1003,6 +1003,7 @@
     "unmuteMicrophone": "마이크 음소거 해제",
     "sharingScreen": "화면 공유 중",
     "popupOpen": "팝업 열림",
+    "peekOpen": "미리보기 열림",
     "mute": "음소거",
     "unmute": "음소거 해제",
     "memory": "메모리 ≈ {value}",
@@ -1762,7 +1763,9 @@
     }
   },
   "hoverLinkBar": {
-    "backgroundTab": "백그라운드 탭"
+    "backgroundTab": "백그라운드 탭",
+    "newTab": "새 탭",
+    "peek": "미리보기"
   },
   "spaceMoveHint": {
     "moveTo": "{name}(으)로 이동",

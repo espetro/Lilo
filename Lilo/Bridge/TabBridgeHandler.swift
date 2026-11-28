@@ -247,6 +247,7 @@ final class TabBridgeHandler: BridgeHandler {
         case "returnTabHome":
             withTabContext(message) { tab, _ in
                 guard tab.isPinned || tab.isBookmarked, let home = tab.homeURL else { return }
+                windowController?.closePeeks(over: tab.id)
                 tabManager.load(home, inTab: tab.id)
             }
 
@@ -292,15 +293,18 @@ final class TabBridgeHandler: BridgeHandler {
             navigate(to: typedURL(message), with: tabManager)
 
         case "goBack":
+            windowController?.closePeeks(over: tabManager.activeOpenTabId)
             tabManager.activeEngineTab?.goBack()
 
         case "goForward":
+            windowController?.closePeeks(over: tabManager.activeOpenTabId)
             tabManager.activeEngineTab?.goForward()
 
         case "openHistoryInNewTab":
             windowController?.openHistoryInNewTab(forward: message.bool("forward"), inBackground: !message.bool("foreground"))
 
         case "reload":
+            windowController?.closePeeks(over: tabManager.activeOpenTabId)
             tabManager.reloadActiveTab()
 
         case "showCachedCopy":
@@ -689,6 +693,7 @@ final class TabBridgeHandler: BridgeHandler {
         if let tabId = message.uuid("tabId") {
             guard tabManager.context(for: tabId)?.spaceId == spaceId,
                   tryApplyStateCommand(.activateTab(spaceId: spaceId, tabId: tabId)) != nil else { return }
+            windowController.closePeeks(over: tabId)
             tabManager.load(first, inTab: tabId)
             tabManager.activateTabRuntime(id: tabId)
             return
@@ -735,6 +740,7 @@ final class TabBridgeHandler: BridgeHandler {
         }
         // A terminal has no page to navigate: the URL opens in a new tab.
         if let id = tabManager.activeTabId, tabManager.activeEngineTab != nil {
+            windowController?.closePeeks(over: id)
             tabManager.load(url, inTab: id)
             if let engine = tabManager.activeEngineTab { windowController?.focusContent(engine.view) }
         } else {

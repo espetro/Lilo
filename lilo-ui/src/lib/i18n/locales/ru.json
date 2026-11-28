@@ -1003,6 +1003,7 @@
     "unmuteMicrophone": "Включить микрофон",
     "sharingScreen": "Демонстрация экрана",
     "popupOpen": "Открыто всплывающее окно",
+    "peekOpen": "Открыт быстрый просмотр",
     "mute": "Выключить звук",
     "unmute": "Включить звук",
     "memory": "Память ≈ {value}",
@@ -1762,7 +1763,9 @@
     }
   },
   "hoverLinkBar": {
-    "backgroundTab": "фоновая вкладка"
+    "backgroundTab": "фоновая вкладка",
+    "newTab": "новая вкладка",
+    "peek": "быстрый просмотр"
   },
   "spaceMoveHint": {
     "moveTo": "Переместить в {name}",

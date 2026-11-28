@@ -137,7 +137,7 @@ final class BridgeRouterWireOrderTests: XCTestCase {
         router.send(event: "browserStateChanged", data: ["n": 1])
         router.send(event: "trackersBlockedChanged", data: ["count": 3])
         router.send(event: "browserStateChanged", data: ["n": 2])
-        router.send(event: "commandKeyChanged", data: ["down": true])
+        router.send(event: "linkModifiersChanged", data: ["command": true, "shift": false])
         XCTAssertTrue(wires.isEmpty)
 
         drainMainQueue()
@@ -147,7 +147,7 @@ final class BridgeRouterWireOrderTests: XCTestCase {
         }
         XCTAssertEqual(
             batch.map { $0["event"] as? String },
-            ["browserStateChanged", "trackersBlockedChanged", "browserStateChanged", "commandKeyChanged"]
+            ["browserStateChanged", "trackersBlockedChanged", "browserStateChanged", "linkModifiersChanged"]
         )
         XCTAssertEqual(batch.map { $0["stateSeq"] as? Int }, [1, nil, 2, nil])
     }

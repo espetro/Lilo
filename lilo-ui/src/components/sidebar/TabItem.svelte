@@ -10,6 +10,7 @@
   import { tooltipSide } from "../../stores/tabLayout.svelte";
   import { untrack } from "svelte";
   import SiteFavicon from "../ui/SiteFavicon.svelte";
+  import PeekGlyph from "../ui/PeekGlyph.svelte";
   import TabLoader from "./TabLoader.svelte";
   import { strippedTitle } from "./tabSectionModel";
   import { tabActions } from "../../lib/bridge/actions";
@@ -671,7 +672,16 @@
         </svg>
       </button>
     {/if}
-    {#if tab.hasPopup}
+    {#if tab.hasPeek}
+      <span
+        class="status-icon peek"
+        role="img"
+        aria-label={t("tabItem.peekOpen")}
+        use:tooltip={{ text: t("tabItem.peekOpen"), placement: tooltipSide() }}
+      >
+        <PeekGlyph size={12} />
+      </span>
+    {:else if tab.hasPopup}
       <span
         class="status-icon"
         role="img"
@@ -983,6 +993,11 @@
     justify-content: center;
     flex-shrink: 0;
     color: var(--danger-vivid);
+  }
+
+  /* A Peek is the user's own, not an alert. */
+  .status-icon.peek {
+    color: var(--text-muted);
   }
 
   /* Capture is reported, not operated: the toggles live on the call card. */

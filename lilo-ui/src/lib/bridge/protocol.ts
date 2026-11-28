@@ -1371,7 +1371,8 @@ export interface BridgeEventPayloadMap {
 	// Native ⋯ menu on an extension row resolved to a UI action.
 	extensionMenuAction: { id: string; action: "details" | "remove" | "togglePin" };
 	hoveredLinkChanged: { href: string };
-	commandKeyChanged: { down: boolean };
+	/** The link keys held while a page link is hovered. */
+	linkModifiersChanged: { command: boolean; shift: boolean };
 	// The recent tabs switcher opened on `selected`, moved by one row, and closed: on the selection when `commit`.
 	tabSwitcherOpened: { tabs: BridgeRecentTab[]; selected: number };
 	tabSwitcherMoved: { by: number };

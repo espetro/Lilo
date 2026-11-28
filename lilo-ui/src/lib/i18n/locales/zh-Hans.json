@@ -1003,6 +1003,7 @@
     "unmuteMicrophone": "取消麦克风静音",
     "sharingScreen": "正在共享屏幕",
     "popupOpen": "弹出窗口已打开",
+    "peekOpen": "预览已打开",
     "mute": "静音",
     "unmute": "取消静音",
     "memory": "内存 ≈ {value}",
@@ -1762,7 +1763,9 @@
     }
   },
   "hoverLinkBar": {
-    "backgroundTab": "后台标签页"
+    "backgroundTab": "后台标签页",
+    "newTab": "新标签页",
+    "peek": "预览"
   },
   "spaceMoveHint": {
     "moveTo": "移至“{name}”",

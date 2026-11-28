@@ -25,6 +25,7 @@ enum TabBridgeField: String, CaseIterable {
 	case isCameraActive = "isCameraActive"
 	case isScreenSharing = "isScreenSharing"
 	case hasPopup = "hasPopup"
+	case hasPeek = "hasPeek"
 	case isSleeping = "isSleeping"
 	case spaceId = "spaceId"
 	case groupId = "groupId"
