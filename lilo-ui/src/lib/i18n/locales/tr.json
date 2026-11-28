@@ -1003,6 +1003,7 @@
     "unmuteMicrophone": "Mikrofonun sesini aç",
     "sharingScreen": "Ekran paylaşılıyor",
     "popupOpen": "Açılır pencere açık",
+    "peekOpen": "Önizleme açık",
     "mute": "Sesi kapat",
     "unmute": "Sesi aç",
     "memory": "Bellek ≈ {value}",
@@ -1762,7 +1763,9 @@
     }
   },
   "hoverLinkBar": {
-    "backgroundTab": "arka plan sekmesi"
+    "backgroundTab": "arka plan sekmesi",
+    "newTab": "yeni sekme",
+    "peek": "önizleme"
   },
   "spaceMoveHint": {
     "moveTo": "{name} alanına taşı",

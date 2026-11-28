@@ -1003,6 +1003,7 @@
     "unmuteMicrophone": "Réactiver le microphone",
     "sharingScreen": "Partage d'écran en cours",
     "popupOpen": "Popup ouverte",
+    "peekOpen": "Aperçu ouvert",
     "mute": "Couper le son",
     "unmute": "Réactiver le son",
     "memory": "Mémoire ≈ {value}",
@@ -1762,7 +1763,9 @@
     }
   },
   "hoverLinkBar": {
-    "backgroundTab": "onglet en arrière-plan"
+    "backgroundTab": "onglet en arrière-plan",
+    "newTab": "nouvel onglet",
+    "peek": "aperçu"
   },
   "spaceMoveHint": {
     "moveTo": "Déplacer vers {name}",

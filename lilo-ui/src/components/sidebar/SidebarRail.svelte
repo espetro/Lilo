@@ -2,6 +2,7 @@
   import { fly } from "svelte/transition";
   import NavControls from "./NavControls.svelte";
   import SiteFavicon from "../ui/SiteFavicon.svelte";
+  import PeekGlyph from "../ui/PeekGlyph.svelte";
   import StripPopover from "../strip/StripPopover.svelte";
   import { chromeActions, tabActions } from "../../lib/bridge/actions";
   import { tooltip } from "../../lib/tooltip";
@@ -120,7 +121,7 @@
     class:asleep={tab.isClosed}
     data-tab-id={tab.id}
     aria-current={active ? "page" : undefined}
-    aria-label={[title, acting ? t("tabItem.agentActing") : "", waiting ? t("tabItem.terminalAttention") : "", sound, dozing ? t("tabItem.dozing") : ""].filter(Boolean).join(", ")}
+    aria-label={[title, acting ? t("tabItem.agentActing") : "", waiting ? t("tabItem.terminalAttention") : "", sound, tab.hasPeek ? t("tabItem.peekOpen") : "", dozing ? t("tabItem.dozing") : ""].filter(Boolean).join(", ")}
     use:tooltip={{ text: dozing ? `${title} · ${t("tabItem.dozing")}` : title, placement: tooltipSide() }}
     onclick={() => activate(tab)}
     oncontextmenu={(e) => showMenu(e, tab)}
@@ -135,6 +136,9 @@
         {#await import("../agents/MascotGlyph.svelte") then { default: MascotGlyph }}<MascotGlyph />{/await}
       {:else}
         <SiteFavicon src={tab.faviconDataURL} title={tab.title} url={tab.url} size={16} radius={4} asleep={tab.isClosed || dozing} />
+      {/if}
+      {#if tab.hasPeek}
+        <span class="peek-mark"><PeekGlyph size={9} /></span>
       {/if}
       {#if waiting}
         <span class="attention" aria-hidden="true"></span>
@@ -462,6 +466,19 @@
     bottom: -3px;
     border-radius: 50%;
     box-shadow: 0 0 0 2px var(--sidebar-bg);
+  }
+
+  .peek-mark {
+    position: absolute;
+    top: -5px;
+    right: -5px;
+    display: grid;
+    place-items: center;
+    width: 11px;
+    height: 11px;
+    border-radius: 50%;
+    background: var(--sidebar-bg);
+    color: var(--text-secondary);
   }
 
   .attention {

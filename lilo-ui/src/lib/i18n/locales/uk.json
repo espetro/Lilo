@@ -1003,6 +1003,7 @@
     "unmuteMicrophone": "Увімкнути мікрофон",
     "sharingScreen": "Демонстрація екрана",
     "popupOpen": "Спливне вікно відкрите",
+    "peekOpen": "Відкрито попередній перегляд",
     "mute": "Вимкнути звук",
     "unmute": "Увімкнути звук",
     "memory": "Пам’ять ≈ {value}",
@@ -1762,7 +1763,9 @@
     }
   },
   "hoverLinkBar": {
-    "backgroundTab": "фонова вкладка"
+    "backgroundTab": "фонова вкладка",
+    "newTab": "нова вкладка",
+    "peek": "попередній перегляд"
   },
   "spaceMoveHint": {
     "moveTo": "Перемістити до {name}",

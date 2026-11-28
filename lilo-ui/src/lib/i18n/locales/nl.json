@@ -1003,6 +1003,7 @@
     "unmuteMicrophone": "Hef dempen van microfoon op",
     "sharingScreen": "Deelt scherm",
     "popupOpen": "Pop-up geopend",
+    "peekOpen": "Voorvertoning geopend",
     "mute": "Demp",
     "unmute": "Hef dempen op",
     "memory": "Geheugen ≈ {value}",
@@ -1762,7 +1763,9 @@
     }
   },
   "hoverLinkBar": {
-    "backgroundTab": "tabblad op achtergrond"
+    "backgroundTab": "tabblad op achtergrond",
+    "newTab": "nieuw tabblad",
+    "peek": "voorvertoning"
   },
   "spaceMoveHint": {
     "moveTo": "Verplaats naar {name}",

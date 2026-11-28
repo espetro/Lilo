@@ -1003,6 +1003,7 @@
     "unmuteMicrophone": "Mikrofon aktivieren",
     "sharingScreen": "Bildschirm wird geteilt",
     "popupOpen": "Pop-up geöffnet",
+    "peekOpen": "Vorschau geöffnet",
     "mute": "Stummschalten",
     "unmute": "Ton einschalten",
     "memory": "Speicher ≈ {value}",
@@ -1762,7 +1763,9 @@
     }
   },
   "hoverLinkBar": {
-    "backgroundTab": "Tab im Hintergrund"
+    "backgroundTab": "Tab im Hintergrund",
+    "newTab": "neuer Tab",
+    "peek": "Vorschau"
   },
   "spaceMoveHint": {
     "moveTo": "Nach {name} verschieben",

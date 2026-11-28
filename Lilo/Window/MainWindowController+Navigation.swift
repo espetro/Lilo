@@ -322,6 +322,7 @@ extension MainWindowController: WKWebViewTab.Delegate {
 
     func tab(_ tab: WKWebViewTab, didUpdateSleeping isSleeping: Bool) {
         updateAndEmit(tab.id) { $0.isSleeping = isSleeping }
+        followOpenerSleep(tab.id, isSleeping: isSleeping)
     }
 
     func tabDidWake(_ tab: WKWebViewTab) {
@@ -519,7 +520,19 @@ extension MainWindowController: WKWebViewTab.Delegate {
     func sendHoveredLink(_ href: String) {
         guard href != lastHoveredLinkHref else { return }
         lastHoveredLinkHref = href
+        syncLinkModifiers(NSEvent.modifierFlags)
         bridgeRouter.send(event: "hoveredLinkChanged", data: ["href": href])
+    }
+
+    /// Tells the hover-link pill what a click would do. Only while a link is hovered: typing a capital sends nothing.
+    func syncLinkModifiers(_ flags: NSEvent.ModifierFlags) {
+        guard !lastHoveredLinkHref.isEmpty else { return }
+        // Option-click downloads, whatever else is held; Shift alone peeks nothing on an agent's tab.
+        var held = flags.contains(.option) && !flags.contains(.command) ? [] : flags.intersection([.command, .shift])
+        if held == .shift, tabManager.activeEngineTab?.isAgentControlled == true { held = [] }
+        guard held != lastLinkModifiers else { return }
+        lastLinkModifiers = held
+        bridgeRouter.send(event: "linkModifiersChanged", data: ["command": held.contains(.command), "shift": held.contains(.shift)])
     }
 
     /// `host` is what the content blocker's allowed sites hold; `site`, the registrable domain a repeat is told by.

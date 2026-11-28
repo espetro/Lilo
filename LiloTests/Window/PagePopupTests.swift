@@ -564,7 +564,7 @@ final class PagePopupTests: XCTestCase {
         XCTAssertNotEqual(controller.tabManager.activeTabId, opener.id, "Shift brings it forward, as in Chrome and Safari")
     }
 
-    func testAWindowShowsOneLinkPeekAtATime() async throws {
+    func testATabHoldsOneLinkPeekAtATime() async throws {
         try pinOpener()
         try await clickLink("https://other.test/first")
         let first = try XCTUnwrap(controller.pagePopups.values.first)
@@ -573,6 +573,89 @@ final class PagePopupTests: XCTestCase {
 
         XCTAssertEqual(controller.pagePopups.count, 1)
         XCTAssertFalse(controller.pagePopups.values.first === first)
+    }
+
+    func testEachTabKeepsItsOwnLinkPeek() throws {
+        let other = try XCTUnwrap(controller.createTabStateFirst(url: nil))
+        let url = try XCTUnwrap(URL(string: "https://other.test/article"))
+        let first = controller.openLinkPeek(url, from: opener.id)
+
+        controller.openLinkPeek(url, from: other.id)
+
+        XCTAssertEqual(controller.pagePopups.count, 2)
+        XCTAssertTrue(controller.pagePopups[first.engine.id] === first)
+    }
+
+    func testShiftClickInAFramePeeksTheLink() async throws {
+        let frame = try await openerSubframe()
+
+        XCTAssertEqual(try decidePolicy(forClickOn: "https://widget.test/next", modifierFlags: .shift, in: frame), .cancel)
+
+        XCTAssertEqual(controller.pagePopups.values.first?.openerTabId, opener.id)
+    }
+
+    func testAFramesPlainLinkFromAPinnedTabStaysInTheFrame() async throws {
+        try pinOpener()
+        let frame = try await openerSubframe()
+
+        XCTAssertEqual(try decidePolicy(forClickOn: "https://other.test/next", in: frame), .allow)
+
+        XCTAssertTrue(controller.pagePopups.isEmpty)
+    }
+
+    func testATabWithAPeekSaysSoUntilItCloses() throws {
+        let peek = controller.openLinkPeek(try XCTUnwrap(URL(string: "https://other.test/article")), from: opener.id)
+        XCTAssertEqual(controller.tabManager.tab(for: opener.id)?.hasPeek, true)
+
+        peek.close()
+
+        XCTAssertEqual(controller.tabManager.tab(for: opener.id)?.hasPeek, false)
+    }
+
+    func testTheChromeTakingTheTabElsewhereClosesItsPeek() async throws {
+        controller.openLinkPeek(try XCTUnwrap(URL(string: "https://other.test/article")), from: opener.id)
+
+        controller.closePeeks(over: opener.id)
+        await pollUntil { self.controller.pagePopups.isEmpty }
+
+        XCTAssertTrue(controller.pagePopups.isEmpty)
+    }
+
+    func testAClickOnTheChromeLeavesThePeekOpen() throws {
+        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1000, height: 800), styleMask: [.titled], backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        defer { window.close() }
+        let root = NSView(frame: NSRect(x: 0, y: 0, width: 1000, height: 800))
+        window.contentView = root
+        // A sidebar beside the content, as in the browser window.
+        controller.contentContainerView.frame = NSRect(x: 200, y: 0, width: 800, height: 800)
+        root.addSubview(controller.contentContainerView)
+        controller.openLinkPeek(try XCTUnwrap(URL(string: "https://other.test/article")), from: opener.id)
+        try XCTUnwrap(controller.pagePopups.values.first?.peekView).layoutSubtreeIfNeeded()
+        let click = try XCTUnwrap(NSEvent.mouseEvent(
+            with: .leftMouseDown, location: NSPoint(x: 100, y: 400), modifierFlags: [], timestamp: 0,
+            windowNumber: window.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1
+        ))
+
+        NSApp.sendEvent(click)
+
+        XCTAssertEqual(controller.pagePopups.count, 1)
+    }
+
+    func testATabMovedToANewWindowTakesItsPeek() throws {
+        _ = try XCTUnwrap(controller.createTabStateFirst(url: nil))
+        controller.tabManager.activateTabRuntime(id: opener.id)
+        let peek = controller.openLinkPeek(try XCTUnwrap(URL(string: "https://other.test/article")), from: opener.id)
+
+        let other = try XCTUnwrap(controller.moveTabToNewWindow(opener.id))
+        defer {
+            other.pagePopups.values.forEach { $0.close() }
+            other.window?.close()
+        }
+
+        XCTAssertTrue(controller.pagePopups.isEmpty)
+        XCTAssertTrue(other.pagePopups[peek.engine.id] === peek)
+        XCTAssertTrue(peek.engine.delegate === other)
     }
 
     func testALinkPeekLeavesAPopupPeekOpen() async throws {

@@ -126,7 +126,10 @@ extension MainWindowController {
             let homeURL = (tab.homeURL ?? tab.url)?.absoluteString ?? ""
             menu.addItem("Edit...".localized, icon: .edit) { self.bridgeRouter.send(event: "beginTabEdit", data: ["id": tabId, "homeURL": homeURL]) }
             if let home = tab.homeURL, tab.url != nil, !tab.matchesHomeURL(tab.url) {
-                menu.addItem("Back to Home Page".localized, icon: .home) { self.tabManager.load(home, inTab: uuid) }
+                menu.addItem("Back to Home Page".localized, icon: .home) {
+                    self.closePeeks(over: uuid)
+                    self.tabManager.load(home, inTab: uuid)
+                }
             }
         }
         let actions = TabContextMenuActions.forTab(tab)
