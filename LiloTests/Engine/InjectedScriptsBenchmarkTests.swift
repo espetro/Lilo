@@ -123,20 +123,27 @@ final class InjectedScriptsBenchmarkTests: XCTestCase {
         var pageWorldColumns: [(label: String, webView: WKWebView)] = []
         if env["LILO_SCRIPT_BENCH_PAGEWORLD"] == "1" {
             let modules = [
-                GeolocationBridge.pageModule, NotificationBridge.pageModule, SerialBridge.pageModule, EyeDropperBridge.pageModule,
-                TabShareBridge.pageModule, WKWebViewTab.mediaControlModule, CooperativeFreezer.pageModule, WebstoreInstallHandler.pageModule,
-                DocumentPiPBridge.pageModule, AgentCapture.consoleModule, WKWebViewTab.liveRateModule, DocumentPiPBridge.meetModule
+                ("geo", GeolocationBridge.pageModule), ("notif", NotificationBridge.pageModule), ("serial", SerialBridge.pageModule),
+                ("eyedropper", EyeDropperBridge.pageModule), ("tabshare", TabShareBridge.pageModule), ("media", WKWebViewTab.mediaControlModule),
+                ("freezer", CooperativeFreezer.pageModule), ("webstore", WebstoreInstallHandler.pageModule), ("pip", DocumentPiPBridge.pageModule),
+                ("capture", AgentCapture.consoleModule), ("rate", WKWebViewTab.liveRateModule), ("meet", DocumentPiPBridge.meetModule)
             ]
             func pageWorldColumn(_ label: String, modules: [String]) -> (String, WKWebView) {
                 let configuration = WKWebViewConfiguration()
                 PageWorld.install(modules, on: configuration.userContentController)
                 return (label, WKWebView(frame: .zero, configuration: configuration))
             }
-            pageWorldColumns = [
-                pageWorldColumn("pw0", modules: []),
-                pageWorldColumn("pwh1", modules: Array(modules.prefix(6))),
-                pageWorldColumn("pwh2", modules: Array(modules.suffix(6)))
-            ]
+            if env["LILO_SCRIPT_BENCH_PAGEWORLD_PER_MODULE"] == "1" {
+                // One column per module over the pw0 toolkit: each module's blank-frame price tag in ms and MB.
+                pageWorldColumns = [pageWorldColumn("pw0", modules: [])]
+                    + modules.map { pageWorldColumn("pw:\($0.0)", modules: [$0.1]) }
+            } else {
+                pageWorldColumns = [
+                    pageWorldColumn("pw0", modules: []),
+                    pageWorldColumn("pwh1", modules: modules.prefix(6).map(\.1)),
+                    pageWorldColumn("pwh2", modules: modules.suffix(6).map(\.1))
+                ]
+            }
         }
         defer { withExtendedLifetime(pageWorldColumns) {} }
 
