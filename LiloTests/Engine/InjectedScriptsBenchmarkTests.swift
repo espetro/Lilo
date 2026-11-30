@@ -96,6 +96,16 @@ final class InjectedScriptsBenchmarkTests: XCTestCase {
                 }
                 return (label, WKWebView(frame: .zero, configuration: configuration))
             }
+            /// One script per world: the retained cost of worlds and of scripts, apart.
+            func multiWorldColumn(_ label: String, worlds: [WKContentWorld]) -> (String, WKWebView) {
+                let configuration = WKWebViewConfiguration()
+                for world in worlds {
+                    configuration.userContentController.addUserScript(
+                        WKUserScript(source: "(function(){})();", injectionTime: .atDocumentStart, forMainFrameOnly: false, in: world)
+                    )
+                }
+                return (label, WKWebView(frame: .zero, configuration: configuration))
+            }
             let empty = "(function(){})();"
             let namedWorld = WKContentWorld.world(name: "bench-bridge")
             let comment72 = "/*" + String(repeating: "c", count: 72_000) + "*/"
@@ -113,7 +123,25 @@ final class InjectedScriptsBenchmarkTests: XCTestCase {
                 userScriptColumn("c72", sources: [comment72], world: .page),
                 userScriptColumn("l72", sources: [uncalled72], world: .page),
                 userScriptColumn("x72", sources: [executable72], world: .page),
-                userScriptColumn("sjs", sources: [scriptletsSource], world: .page)
+                userScriptColumn("sjs", sources: [scriptletsSource], world: .page),
+                // Retention attribution: does a kept frame hold a world realm, a script's objects, or the script source itself?
+                userScriptColumn("p0", sources: [], world: .page),
+                userScriptColumn("p1", sources: [empty], world: .page),
+                userScriptColumn("p2", sources: [empty, empty], world: .page),
+                userScriptColumn("p4", sources: Array(repeating: empty, count: 4), world: .page),
+                userScriptColumn("p8", sources: Array(repeating: empty, count: 8), world: .page),
+                userScriptColumn("pw2", sources: [empty], world: WKContentWorld.world(name: "bench-pw2")),
+                userScriptColumn("pw3", sources: [empty], world: WKContentWorld.world(name: "bench-pw3")),
+                // One script in each of three distinct worlds: worlds or scripts, which one scales the retained cost?
+                userScriptColumn("w3", sources: [empty], world: WKContentWorld.world(name: "bench-w3a")),
+                userScriptColumn("w3b", sources: [empty], world: WKContentWorld.world(name: "bench-w3b")),
+                userScriptColumn("w3c", sources: [empty], world: WKContentWorld.world(name: "bench-w3c")),
+                multiWorldColumn("mw1", worlds: [WKContentWorld.world(name: "bench-mw1")]),
+                multiWorldColumn("mw2", worlds: [WKContentWorld.world(name: "bench-mw1"), WKContentWorld.world(name: "bench-mw2")]),
+                multiWorldColumn("mw3", worlds: [WKContentWorld.world(name: "bench-mw1"), WKContentWorld.world(name: "bench-mw2"), WKContentWorld.world(name: "bench-mw3")]),
+                userScriptColumn("src1k", sources: ["/*" + String(repeating: "s", count: 1_000) + "*/"], world: .page),
+                userScriptColumn("src72k", sources: [comment72], world: .page),
+                userScriptColumn("src720k", sources: ["/*" + String(repeating: "s", count: 720_000) + "*/"], world: .page)
             ]
         }
         defer { withExtendedLifetime(userScriptColumns) {} }
@@ -182,6 +210,11 @@ final class InjectedScriptsBenchmarkTests: XCTestCase {
         let youtube = try XCTUnwrap(URL(string: "https://www.youtube.com/"))
         let inlineScripts = String(repeating: "<script>var data = '\(String(repeating: "x", count: 100_000))';</script>", count: 30)
         let framesOnly = env["LILO_SCRIPT_BENCH_FRAMES_ONLY"] == "1"
+        // Memory attribution needs one column per run: every web view of a run shares WebContent processes, so a
+        // multi-column RSS delta measures who held the shared process last, not who allocated it. ONLY=<label> keeps
+        // just that column (plain/bridges/lilo or a diagnostic label); the report still carries every label, with
+        // empty values for the skipped ones.
+        let only = env["LILO_SCRIPT_BENCH_ONLY"]
         var rows: [(String, [Double])] = framesOnly ? [] : pages.map { ($0.0, []) } + [("feed, busy ms", []), ("feed, ad posts hidden", []),
                                                                     ("youtube, 30 inline scripts", []), ("youtube, appendChild x20k", []),
                                                                     ("youtube, stringify x20k", [])]
@@ -192,10 +225,12 @@ final class InjectedScriptsBenchmarkTests: XCTestCase {
         let frameMeasurementCount = 8
         let labels = ["plain", "bridges", "lilo"] + filterSplitColumns.map(\.label) + userScriptColumns.map(\.label) + pageWorldColumns.map(\.label) + bufferColumns.map(\.label) + extensionColumns.map(\.label)
         let allWebViews = [plain, bridges, lilo] + filterSplitColumns.map(\.webView) + userScriptColumns.map(\.webView) + pageWorldColumns.map(\.webView) + bufferColumns.map(\.webView) + extensionColumns.map(\.webView)
+        let selected = only.map { name in allWebViews.indices.filter { labels[$0] == name } } ?? Array(allWebViews.indices)
+        if let only, selected.isEmpty { throw XCTSkip("LILO_SCRIPT_BENCH_ONLY=\(only) matches no column") }
         if framesOnly {
             // Round-robin the frame measurement and reverse the order every other round: thermal or system drift
             // then lands on every column instead of being read as the cost of the columns measured last.
-            let windows = allWebViews.map { webView in
+            let windows = selected.map { allWebViews[$0] }.map { webView in
                 let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1200, height: 800), styleMask: .borderless,
                                       backing: .buffered, defer: false)
                 window.isReleasedWhenClosed = false
@@ -204,15 +239,15 @@ final class InjectedScriptsBenchmarkTests: XCTestCase {
                 return window
             }
             var samples = allWebViews.map { _ in [[Double]]() }
-            for (column, webView) in allWebViews.enumerated() {
-                _ = try await loadTime(of: paragraphs, at: base, in: webView)
-                samples[column].append(try await frameInsertionCycle(in: webView))
+            for column in selected {
+                _ = try await loadTime(of: paragraphs, at: base, in: allWebViews[column])
+                samples[column].append(try await frameInsertionCycle(in: allWebViews[column]))
             }
             for round in 0..<(runs - 1) {
-                let order = round % 2 == 0 ? Array(allWebViews.indices) : Array(allWebViews.indices.reversed())
+                let order = round % 2 == 0 ? selected : selected.reversed()
                 for column in order { samples[column].append(try await frameInsertionCycle(in: allWebViews[column])) }
             }
-            for column in allWebViews.indices {
+            for column in selected {
                 for offset in 0..<frameMeasurementCount {
                     let values = samples[column].map { $0[offset] }.sorted().dropFirst().dropLast()
                     rows[frameRows + offset].1.append(values.reduce(0, +) / Double(values.count))
@@ -225,7 +260,7 @@ final class InjectedScriptsBenchmarkTests: XCTestCase {
                 let frameCount = Int(env["LILO_SCRIPT_BENCH_MEMORY_FRAMES"] ?? "") ?? 200
                 rows += [("mem \(frameCount) live frames, MB", []), ("mem after remove, MB", [])]
                 let memoryRows = rows.count - 2
-                for webView in allWebViews {
+                for webView in selected.map({ allWebViews[$0] }) {
                     let baseline = webContentMemory(excluding: webContentPidsAtStart)
                     // Allocation churn forces the GC before each measurement: without it the RSS holds whatever garbage the
                     // insertion run produced. It stays synchronous: a timer yield can be throttled in the background for minutes.
@@ -251,7 +286,8 @@ final class InjectedScriptsBenchmarkTests: XCTestCase {
             }
             withExtendedLifetime(windows) {}
         } else {
-        for webView in allWebViews {
+        for column in selected {
+            let webView = allWebViews[column]
             let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1200, height: 800), styleMask: .borderless,
                                   backing: .buffered, defer: false)
             window.isReleasedWhenClosed = false
