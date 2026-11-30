@@ -506,9 +506,20 @@ blocker-bench: test-build
 		|| { cat "$$log"; /bin/rm -f "$$log"; exit 1; }; /bin/rm -f "$$log"; cat "$$out"
 
 ## Report what the injected scripts cost a page: load with frames, a growing feed (TABLES=filter tables the app built; OUT=build/script-bench.txt)
+## Frames-only mode skips the load/feed rows and measures blank-frame insertion round-robin (FRAMES_ONLY=1); MEMORY=1 adds
+## per-live-frame RSS rows (MEMORY_FRAMES, default 200); FILTER_SPLIT/USER_SCRIPTS/PAGEWORLD/BUFFER=1 add the diagnostic
+## columns; EXTENSIONS=name=path|... adds extension columns; DOM_NODES overrides the page size.
 script-bench: test-build
 	@out="$(abspath $(or $(OUT),build/script-bench.txt))"; mkdir -p "$$(dirname "$$out")"; /bin/rm -f "$$out"; \
 	log=$$(mktemp); TEST_RUNNER_LILO_SCRIPT_BENCH="$$out" TEST_RUNNER_LILO_SCRIPT_BENCH_TABLES="$(or $(TABLES),$(HOME)/Library/Application Support/Lilo)" \
+		LILO_SCRIPT_BENCH_FRAMES_ONLY="$(FRAMES_ONLY)" LILO_SCRIPT_BENCH_MEMORY="$(MEMORY)" LILO_SCRIPT_BENCH_MEMORY_FRAMES="$(MEMORY_FRAMES)" \
+		LILO_SCRIPT_BENCH_FILTER_SPLIT="$(FILTER_SPLIT)" LILO_SCRIPT_BENCH_USER_SCRIPTS="$(USER_SCRIPTS)" LILO_SCRIPT_BENCH_PAGEWORLD="$(PAGEWORLD)" \
+		LILO_SCRIPT_BENCH_BUFFER="$(BUFFER)" LILO_SCRIPT_BENCH_EXTENSIONS="$(EXTENSIONS)" LILO_SCRIPT_BENCH_RULES="$(RULES)" \
+		LILO_SCRIPT_BENCH_DOM_NODES="$(DOM_NODES)" LILO_RESOURCE_DIR="$$(ls -d .derived.noindex/xcode/Build/Products/Debug/Lilo.app/Contents/Resources 2>/dev/null || true)" \
+		LILO_SCRIPT_BENCH_FRAMES_ONLY="$(FRAMES_ONLY)" LILO_SCRIPT_BENCH_MEMORY="$(MEMORY)" LILO_SCRIPT_BENCH_MEMORY_FRAMES="$(MEMORY_FRAMES)" \
+		LILO_SCRIPT_BENCH_FILTER_SPLIT="$(FILTER_SPLIT)" LILO_SCRIPT_BENCH_USER_SCRIPTS="$(USER_SCRIPTS)" LILO_SCRIPT_BENCH_PAGEWORLD="$(PAGEWORLD)" \
+		LILO_SCRIPT_BENCH_BUFFER="$(BUFFER)" LILO_SCRIPT_BENCH_EXTENSIONS="$(EXTENSIONS)" LILO_SCRIPT_BENCH_RULES="$(RULES)" \
+		LILO_SCRIPT_BENCH_DOM_NODES="$(DOM_NODES)" LILO_RESOURCE_DIR="$$(ls -d .derived.noindex/xcode/Build/Products/Debug/Lilo.app/Contents/Resources 2>/dev/null || true)" \
 		$(TEST) -only-testing:LiloTests/InjectedScriptsBenchmarkTests > "$$log" 2>&1 || { cat "$$log"; /bin/rm -f "$$log"; exit 1; }; /bin/rm -f "$$log"; cat "$$out"
 
 ## Report Speedometer 3.1 in a plain web view, with Lilo's bridges, and with all it injects (network; ROUNDS=4 TABLES=filter tables the app built; OUT=build/speedometer-bench.txt)
