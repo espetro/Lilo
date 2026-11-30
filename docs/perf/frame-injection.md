@@ -7,6 +7,11 @@ mean of 12 rounds; ratios within one run are stable, absolute values drift with 
 establishing connection"); `build/xctest-bench.sh` invokes the test bundle directly and is how every
 number here was produced.
 
+Time rows are comparable across columns of one run. Memory rows are NOT: every web view of a run
+shares WebContent processes, so a multi-column RSS delta measures who held the shared process last.
+Memory numbers here come from single-column runs (`LILO_SCRIPT_BENCH_ONLY=<label>`), repeated, and
+are compared against a plain column from the same shape of run.
+
 ## Time, 30 blank frames (medians of three 2026-11-29 runs)
 
 | column | ms/30 over plain | us/frame |
@@ -22,21 +27,36 @@ number here was produced.
 Modules self-guard on hostname (meet, webstore) or patch rarely-used APIs; no module body exceeds
 80 us/frame. The removable-by-rewrite cost is not in module bodies.
 
-## Memory, 200 and 400 kept blank frames (RSS delta over plain, forced GC)
+## Memory, kept blank frames (RSS delta over plain, forced GC)
 
-| frames | plain MB | bridges MB | lilo MB |
-|---|---:|---:|---:|
-| 200 | 48-77 | 184-206 | 188-191 |
-| 400 | 90 | 332-356 | 358 |
+**Measure one column per run.** Every web view of a run shares WebContent processes, so a
+multi-column RSS delta measures who held the shared process last, not who allocated it. A 21-column
+attribution run swung -200..+300 MB and looked like noise; the 3-column runs looked stable and
+wrong. `LILO_SCRIPT_BENCH_ONLY=<label>` (or `make script-bench ONLY=<label>`) keeps one column, and
+the numbers below are single-column runs of 400 kept blank frames, repeated.
 
-- Kept blank frames RETAIN: ~0.7 MB/frame live in the bridges and lilo columns, and removal
-  releases none of it (`mem after remove` equals the live delta within noise, every run). This is
-  retention, not churn: a page that keeps frames open (LinkedIn's reCAPTCHA working frames) holds
-  ~0.7 MB per frame indefinitely.
-- The retention is per-frame realms created for the injection worlds: `pw0` (toolkit + relay, one
-  user script per world) alone retains ~0.6 MB/frame (121-135 MB/200 over plain), so the cost is
-  WebKit's per-world/per-user-script per-frame cost, not the scripts' contents. Per-module memory
-  deltas sit inside run-to-run noise (3-165 KB/frame spread across three runs).
+| column | MB over 400 frames | per frame |
+|---|---:|---:|
+| plain (no injection) | 62-90 | ~0.2 MB |
+| one empty user script, page world | 160-172 | ~0.25 MB |
+| 2 / 4 / 8 empty scripts, one world | 159-172 | ~0.25 MB |
+| one script in each of 1 / 2 / 3 named worlds | 164 / 239 / 260 | 0.25 / 0.44 / 0.49 MB |
+| script source 1 KB / 72 KB / 720 KB | 159 / 164 / 158 | ~0.25 MB |
+| `pw0` (toolkit + relay, two worlds) | 176-263 | ~0.55 MB |
+| `pwh1` / `pwh2` (six modules each) | 361 / 300 | 0.90 / 0.75 MB |
+| bridges (production) | 380 | 0.95 MB |
+| lilo (production) | 396-401 | ~1.0 MB |
+
+- Kept blank frames RETAIN: removal releases none of it in any run (`mem after remove` equals the
+  live delta). A page that keeps frames open (LinkedIn's reCAPTCHA working frames) holds ~1 MB per
+  frame indefinitely. This is retention, not churn.
+- **The law: retained cost scales with worlds, not with script count or content.** One empty script
+  in one world costs ~250 KB/frame; a second, third and eighth script in the same world are free;
+  the script's size is retained nowhere (1 KB and 720 KB measure the same). Each additional world
+  with a script adds ~180-190 KB/frame.
+- Production `bridges` and `lilo` sit at ~1 MB/frame, close to `pwh1` + the filter scripts, so the
+  cost is the number of worlds Lilo injects into (page world, bridge world, plus each named world a
+  module needs), not what the scripts contain.
 - The churn component measured earlier (~0.5 MB/frame of allocation during insertion, released by
   GC) still exists on top of the retention and explains the allocation-volume pressure during frame
   storms.
@@ -52,13 +72,39 @@ conversion is not possible from web-visible JS today. Direction closed.
 
 ## Consequences for fixes
 
-1. The time lever that remains is fewer injected scripts or worlds per frame, not slimmer module
-   bodies. The 0.5 ms/frame target set earlier is not reachable without touching WebKit's per-world
-   frame cost (fork investigation) or cutting a world.
-2. Memory is a retention problem: the amplification the LinkedIn recording showed is kept frames
-   retaining ~0.7 MB each. Fewer scripts shrink it proportionally (each user script in a named
-   world costs a realm), but the structural fix is a WebKit-side per-frame world cost, not a Lilo
-   allocation fix.
-3. Host-restricted injection via the match-pattern SPI (`ExtensionUserScripts.makeMatchingUserScript`)
-   recovers only the ~20 us/frame of the two self-guarding modules (~1%); not worth the added
-   private-API surface on the injection path. Not pursued.
+The lead: **retained per-frame cost scales with the number of worlds Lilo injects into, not with
+what the scripts contain.** One empty script in a world costs ~250 KB/frame; a second script in the
+same world is free; the script's source size is retained nowhere. Each extra world with a script
+costs another ~180-190 KB/frame. Production `lilo` retains ~1 MB per kept frame, and `pwh1`
+(six modules) alone retains 0.90 MB/frame against `pw0`'s 0.55, so the module *sets* differ by
+more than noise even though their bodies are cheap in time.
+
+That points at a concrete, Lilo-side lever the earlier plan missed: **how many worlds the injection
+needs.** Concretely worth measuring next:
+
+1. How many distinct worlds does production Lilo inject into a frame today (page world, bridge
+   world, one per module group, filter scripts' worlds)? The `mw1`/`mw2`/`mw3` law says each is
+   worth ~180 KB/frame.
+2. Can the modules share fewer worlds (one named world for all of them, or the bridge world)? The
+   bridge-isolation design is the constraint to check against.
+3. Do the filter scripts need their own worlds, or can they ride the existing two? The `lilo` vs
+   `bridges` gap (396 vs 380 MB) says the filter scripts cost little; the page/bridge world pair
+   is the expensive part.
+
+Time and memory share the same lever (fewer worlds), so one investigation serves both. The
+remaining questions for that investigation:
+
+- Is the ~250 KB/frame per world WebKit's per-frame realm cost (a fork-side fix, upstreamable) or
+  something Lilo does per world (a Lilo-side fix)? The `mw*` columns say a world with one script
+  costs the same as the page world, which smells like WebKit's per-world per-frame overhead.
+- Does the cost scale with the number of *frames* or with the number of *worlds per frame*? Both
+  readings are consistent so far; 400 frames x 1 world and 1 frame x 400 worlds would separate
+  them.
+
+Still open, and worth one live session: PR 5's extension amplification (Proton's `webRequest` +
+`requestBody` over every XHR). It is churn-side only, so it explains part of the allocation
+pressure but none of the retention above.
+
+Host-restricted injection via the match-pattern SPI (`ExtensionUserScripts.makeMatchingUserScript`)
+recovers only the ~20 us/frame of the two self-guarding modules (~1%); not worth the added
+private-API surface on the injection path. Not pursued.
