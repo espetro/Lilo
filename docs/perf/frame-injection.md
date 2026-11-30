@@ -122,3 +122,17 @@ Next steps, in order of expected value:
 Host-restricted injection via the match-pattern SPI (`ExtensionUserScripts.makeMatchingUserScript`)
 recovers only the ~20 us/frame of the two self-guarding modules (~1%); not worth the added
 private-API surface on the injection path. Not pursued.
+
+## Follow-up issues
+
+- [#203](https://github.com/espetro/Lilo/issues/203): find why the injected module set changes a kept
+  frame's retained memory (the one concrete lead).
+- [#204](https://github.com/espetro/Lilo/issues/204): settle the world-count memory hypothesis with a
+  converged experiment.
+- [#205](https://github.com/espetro/Lilo/issues/205): measure the main profile's extension
+  amplification over an XHR-heavy load.
+- [#206](https://github.com/espetro/Lilo/issues/206): `xcodebuild test` hangs locally ("test runner
+  hung before establishing connection"), so Swift verdicts need CI and benches need the direct
+  `xctest` path.
+- [#207](https://github.com/espetro/Lilo/issues/207): schedule `script-bench` as a regression gate
+  for frame-injection cost.
