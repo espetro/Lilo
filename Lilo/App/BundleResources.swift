@@ -5,11 +5,17 @@ extension Bundle {
     /// the app bundle, but SwiftPM builds (`swift test`, `swift run`) place them in the generated
     /// module bundle instead, where `Bundle.main` cannot see them.
     static func appResourceURL(_ name: String, extension ext: String?) -> URL? {
+        // Benchmarks and probes run through the bare xctest binary, whose bundle is Xcode's rather than the app's:
+        // LILO_RESOURCE_DIR points at the built app's resources there. The app itself never sets it.
+        if let dir = ProcessInfo.processInfo.environment["LILO_RESOURCE_DIR"] {
+            let url = URL(fileURLWithPath: dir).appendingPathComponent(ext.map { "\(name).\($0)" } ?? name)
+            if FileManager.default.fileExists(atPath: url.path) { return url }
+        }
         #if SWIFT_PACKAGE
-        Bundle.module.url(forResource: name, withExtension: ext)
+        return Bundle.module.url(forResource: name, withExtension: ext)
             ?? Bundle.main.url(forResource: name, withExtension: ext)
         #else
-        Bundle.main.url(forResource: name, withExtension: ext)
+        return Bundle.main.url(forResource: name, withExtension: ext)
         #endif
     }
 }
