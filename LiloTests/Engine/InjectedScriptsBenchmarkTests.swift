@@ -107,8 +107,6 @@ final class InjectedScriptsBenchmarkTests: XCTestCase {
                 return (label, WKWebView(frame: .zero, configuration: configuration))
             }
             let empty = "(function(){})();"
-            let namedWorld = WKContentWorld.world(name: "bench-bridge")
-            let comment72 = "/*" + String(repeating: "c", count: 72_000) + "*/"
             let executable72 = "var benchSink=0;" + String(repeating: "benchSink+=1;", count: 4_600)
             let uncalled72 = "(function(){var benchSink=0;" + String(repeating: "benchSink+=1;", count: 4_600) + "});"
             let repository = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
@@ -116,31 +114,19 @@ final class InjectedScriptsBenchmarkTests: XCTestCase {
                 ?? repository.appendingPathComponent("Lilo/ContentBlocker/Scriptlets.js")
             let scriptletsSource = try String(contentsOf: scriptletsURL, encoding: .utf8)
             userScriptColumns = [
-                userScriptColumn("u1", sources: [empty], world: .page),
-                userScriptColumn("u4", sources: Array(repeating: empty, count: 4), world: .page),
-                userScriptColumn("w1", sources: [empty], world: namedWorld),
-                userScriptColumn("w4", sources: Array(repeating: empty, count: 4), world: namedWorld),
-                userScriptColumn("c72", sources: [comment72], world: .page),
+                // Execution cost: scanning bytes versus running them, and the scriptlet bundle as a lone script.
                 userScriptColumn("l72", sources: [uncalled72], world: .page),
                 userScriptColumn("x72", sources: [executable72], world: .page),
                 userScriptColumn("sjs", sources: [scriptletsSource], world: .page),
-                // Retention attribution: does a kept frame hold a world realm, a script's objects, or the script source itself?
+                // Retention attribution: does a kept frame hold a world realm, a script's objects, or the script's source?
+                // p0/p1/p2/p4: scripts in one world. mw1/mw2/mw3: one script per world. src1k/src720k: source size.
                 userScriptColumn("p0", sources: [], world: .page),
                 userScriptColumn("p1", sources: [empty], world: .page),
                 userScriptColumn("p2", sources: [empty, empty], world: .page),
                 userScriptColumn("p4", sources: Array(repeating: empty, count: 4), world: .page),
-                userScriptColumn("p8", sources: Array(repeating: empty, count: 8), world: .page),
-                userScriptColumn("pw2", sources: [empty], world: WKContentWorld.world(name: "bench-pw2")),
-                userScriptColumn("pw3", sources: [empty], world: WKContentWorld.world(name: "bench-pw3")),
-                // One script in each of three distinct worlds: worlds or scripts, which one scales the retained cost?
-                userScriptColumn("w3", sources: [empty], world: WKContentWorld.world(name: "bench-w3a")),
-                userScriptColumn("w3b", sources: [empty], world: WKContentWorld.world(name: "bench-w3b")),
-                userScriptColumn("w3c", sources: [empty], world: WKContentWorld.world(name: "bench-w3c")),
                 multiWorldColumn("mw1", worlds: [WKContentWorld.world(name: "bench-mw1")]),
                 multiWorldColumn("mw2", worlds: [WKContentWorld.world(name: "bench-mw1"), WKContentWorld.world(name: "bench-mw2")]),
                 multiWorldColumn("mw3", worlds: [WKContentWorld.world(name: "bench-mw1"), WKContentWorld.world(name: "bench-mw2"), WKContentWorld.world(name: "bench-mw3")]),
-                userScriptColumn("src1k", sources: ["/*" + String(repeating: "s", count: 1_000) + "*/"], world: .page),
-                userScriptColumn("src72k", sources: [comment72], world: .page),
                 userScriptColumn("src720k", sources: ["/*" + String(repeating: "s", count: 720_000) + "*/"], world: .page)
             ]
         }
