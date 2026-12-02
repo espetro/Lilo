@@ -1326,6 +1326,7 @@
       "filesPluginDir": "Use its own folder",
       "storageKV": "Store key-value data",
       "hooksSession": "Know when agent conversations start, end, and are saved",
+      "extensionsRead": "See your installed extensions",
       "memoryTranscript": "Read your conversations when they end"
     },
     "loadUnpacked": "Load Unpacked…",

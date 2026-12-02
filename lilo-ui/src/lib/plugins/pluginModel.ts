@@ -21,6 +21,7 @@ const CAPABILITY_LABEL_KEYS: Record<string, string> = {
 	"storage:kv": "plugins.capabilities.storageKV",
 	"hooks:session": "plugins.capabilities.hooksSession",
 	"memory:transcript": "plugins.capabilities.memoryTranscript",
+	"extensions:read": "plugins.capabilities.extensionsRead",
 };
 
 export const capabilityLabelKey = (capability: string): string | undefined => CAPABILITY_LABEL_KEYS[capability];

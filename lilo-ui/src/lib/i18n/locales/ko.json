@@ -1326,6 +1326,7 @@
       "filesPluginDir": "자체 폴더 사용",
       "storageKV": "키-값 데이터 저장",
       "hooksSession": "에이전트 대화가 시작·종료·저장되는 시점 알기",
+      "extensionsRead": "설치된 확장 프로그램 보기",
       "memoryTranscript": "대화가 끝난 후 대화 읽기"
     },
     "loadUnpacked": "압축 해제된 플러그인 로드…",

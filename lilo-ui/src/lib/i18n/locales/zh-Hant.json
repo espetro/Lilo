@@ -1326,6 +1326,7 @@
       "filesPluginDir": "使用自己的資料夾",
       "storageKV": "儲存鍵值資料",
       "hooksSession": "了解代理對話何時開始、結束和儲存",
+      "extensionsRead": "檢視已安裝的擴充功能",
       "memoryTranscript": "在對話結束後讀取它們"
     },
     "loadUnpacked": "載入未封裝的外掛…",

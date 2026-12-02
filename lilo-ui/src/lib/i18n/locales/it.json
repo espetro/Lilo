@@ -1326,6 +1326,7 @@
       "filesPluginDir": "Usare la propria cartella",
       "storageKV": "Memorizzare dati chiave-valore",
       "hooksSession": "Sapere quando le conversazioni degli agenti iniziano, finiscono e vengono salvate",
+      "extensionsRead": "Vedere le estensioni installate",
       "memoryTranscript": "Leggere le tue conversazioni quando terminano"
     },
     "loadUnpacked": "Carica plugin non pacchettizzato…",

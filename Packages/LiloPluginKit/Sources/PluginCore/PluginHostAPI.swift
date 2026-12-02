@@ -17,6 +17,30 @@ public struct PluginTab: Equatable, Sendable {
     }
 }
 
+/// A browser extension as a plugin sees it: inventory facts only, never its storage or pages.
+public struct PluginExtension: Equatable, Sendable {
+    public let profileId: String
+    public let id: String
+    public let name: String
+    public let version: String
+    public let isEnabled: Bool
+
+    public init(profileId: String, id: String, name: String, version: String, isEnabled: Bool) {
+        self.profileId = profileId
+        self.id = id
+        self.name = name
+        self.version = version
+        self.isEnabled = isEnabled
+    }
+
+    var json: JSONValue {
+        .object([
+            "profileId": .string(profileId), "id": .string(id), "name": .string(name),
+            "version": .string(version), "isEnabled": .bool(isEnabled)
+        ])
+    }
+}
+
 /// What the app binds the host APIs to. PluginCore never sees a tab, a window or the settings
 /// table, only these closures; tests pass recording ones.
 public struct PluginHostAdapters: Sendable {
@@ -30,6 +54,8 @@ public struct PluginHostAdapters: Sendable {
     public var cancelSchedule: @Sendable (_ jobID: String) async -> Void
     /// A validated declarative view update for one of the plugin's declared panels.
     public var updatePanel: @Sendable (_ pluginID: String, _ panel: String, _ update: [String: JSONValue]) async -> Void
+    /// Installed browser-extension inventory across profiles.
+    public var listExtensions: @Sendable () async -> [PluginExtension]
 
     public init(
         listTabs: @escaping @Sendable () async -> [PluginTab] = { [] },
@@ -38,7 +64,8 @@ public struct PluginHostAdapters: Sendable {
         setSettingValue: @escaping @Sendable (String, String, JSONValue) async -> Void = { _, _, _ in },
         armSchedule: @escaping @Sendable (String, TimeInterval) async -> Void = { _, _ in },
         cancelSchedule: @escaping @Sendable (String) async -> Void = { _ in },
-        updatePanel: @escaping @Sendable (String, String, [String: JSONValue]) async -> Void = { _, _, _ in }
+        updatePanel: @escaping @Sendable (String, String, [String: JSONValue]) async -> Void = { _, _, _ in },
+        listExtensions: @escaping @Sendable () async -> [PluginExtension] = { [] }
     ) {
         self.listTabs = listTabs
         self.openTab = openTab
@@ -47,6 +74,7 @@ public struct PluginHostAdapters: Sendable {
         self.armSchedule = armSchedule
         self.cancelSchedule = cancelSchedule
         self.updatePanel = updatePanel
+        self.listExtensions = listExtensions
     }
 }
 
@@ -82,6 +110,7 @@ public struct PluginHostAPI: Sendable {
         case "kv.get", "kv.set", "kv.delete": return .storageKV
         case "schedule.set", "schedule.cancel": return .schedule
         case "panel.update": return .panelNotch
+        case "extensions.list": return .extensionsRead
         default: return nil
         }
     }
@@ -126,6 +155,8 @@ public struct PluginHostAPI: Sendable {
                 return .success(.null)
             case "tabs.list":
                 return .success(.object(["tabs": .array(await adapters.listTabs().map(\.json))]))
+            case "extensions.list":
+                return .success(.object(["extensions": .array(await adapters.listExtensions().map(\.json))]))
             case "tabs.open":
                 // Pages only: a plugin does not get `file:`, `javascript:` or an app scheme.
                 guard let text = string("url"), let url = URL(string: text), url.host?.isEmpty == false,
