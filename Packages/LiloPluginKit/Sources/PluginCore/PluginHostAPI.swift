@@ -54,6 +54,7 @@ public struct PluginHostAPI: Sendable {
     private let secrets: any PluginSecretStore
     private let adapters: PluginHostAdapters
     private let files: PluginFiles
+    private let storage: PluginKVStore
     private let granted: @Sendable () async -> Set<PluginCapability>
 
     public init(
@@ -64,6 +65,7 @@ public struct PluginHostAPI: Sendable {
         self.secrets = secrets
         self.adapters = adapters
         self.files = PluginFiles(root: supportDirectory)
+        self.storage = PluginKVStore(root: supportDirectory)
         self.granted = granted
     }
 
@@ -73,6 +75,7 @@ public struct PluginHostAPI: Sendable {
         case "tabs.list": return .tabsRead
         case "tabs.open": return .tabsOpen
         case "files.read", "files.write", "files.list": return .filesPluginDir
+        case "kv.get", "kv.set", "kv.delete": return .storageKV
         case "schedule.set", "schedule.cancel": return .schedule
         default: return nil
         }
@@ -128,6 +131,17 @@ public struct PluginHostAPI: Sendable {
                     return .failure(PluginRequestError(code: -32002, message: "No window can open the tab"))
                 }
                 return .success(tab.json)
+            case "kv.get":
+                guard let key = string("key") else { return missing }
+                return .success(try storage.value(for: key))
+            case "kv.set":
+                guard let key = string("key"), let value = object["value"] else { return missing }
+                try storage.set(value, for: key)
+                return .success(.null)
+            case "kv.delete":
+                guard let key = string("key") else { return missing }
+                try storage.delete(key)
+                return .success(.null)
             case "files.read":
                 guard let path = string("path") else { return missing }
                 return .success(.object(["content": .string(try files.read(path))]))
