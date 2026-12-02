@@ -1,0 +1,164 @@
+# Fork-only dated production release (espetro/Lilo, never sent upstream): a v<semver>-<date> tag
+# (e.g. v0.21.0-2026.12.02) builds the Release configuration with the production identity
+# (fr.arouillard.lilo, so it is a drop-in replacement for an installed Lilo) and publishes it as a
+# full GitHub release. See docs/FORK-RELEASES.md.
+#
+# It needs no secret: the build is ad-hoc signed and not notarized, and watches the fork's plain
+# release feed (BetaUpdateChecker) instead of Sparkle. The tag is v<semver>-<date>, never a bare
+# v<semver>, so upstream's release.yml (gated to Alexays/Lilo and to .changes/v<semver>.md) can
+# never fire on it, and beta.yml's beta-N tags never match this trigger.
+
+name: Release (fork)
+
+on:
+  push:
+    tags:
+      - 'v*.*.*-2*'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'The release tag to build (v<semver>-<date>, e.g. v0.21.0-2026.12.02)'
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    if: github.repository == 'espetro/Lilo'
+    runs-on: xcode-27
+    timeout-minutes: 60
+    permissions:
+      contents: write
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.inputs.tag || github.ref_name }}
+
+      - name: Resolve the release tag
+        id: tag
+        run: |
+          tag="${{ github.event.inputs.tag || github.ref_name }}"
+          # v<semver>-<YYYY.MM.DD>: the semver is the base Lilo version, the date the release day.
+          if ! [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+-[0-9]{4}\.[0-9]{2}\.[0-9]{2}$ ]]; then
+            echo "::error::Tag '$tag' is not v<semver>-<YYYY.MM.DD> (e.g. v0.21.0-2026.12.02)."; exit 1
+          fi
+          semver="${tag#v}"; semver="${semver%-*}"
+          date="${tag##*-}"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "semver=$semver" >> "$GITHUB_OUTPUT"
+          echo "date=$date" >> "$GITHUB_OUTPUT"
+          # The app's version string carries the date as build metadata: 0.21.0+2026.12.02.
+          echo "version=$semver+$date" >> "$GITHUB_OUTPUT"
+
+      - name: Check the tag is on develop
+        run: |
+          git fetch --no-tags -q origin develop
+          git merge-base --is-ancestor "$GITHUB_SHA" FETCH_HEAD \
+            || { echo "::error::${{ steps.tag.outputs.tag }} is not on develop: tag a commit develop already has."; exit 1; }
+
+      - name: Show selected Xcode
+        run: xcodebuild -version
+
+      - name: Install Metal Toolchain
+        run: xcodebuild -downloadComponent MetalToolchain
+
+      - name: Restore the UI build
+        id: ui-cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            Lilo/Generated/ChromeUIAssets.swift
+            Lilo/Generated/NativeStrings.swift
+          key: ui-${{ hashFiles('pnpm-lock.yaml', 'lilo-ui/package.json', 'lilo-ui/src/**', 'lilo-ui/public/**', 'lilo-ui/index.html', 'lilo-ui/releaseNotesPlugin.ts', 'lilo-ui/svelte.config.js', 'lilo-ui/tsconfig.json', 'lilo-ui/vite.config.ts', 'release-media/catalog.ts', '.changes/v*.md', 'scripts/embed_chrome_ui.py', 'scripts/generate_native_strings.py') }}
+      - uses: ./.github/actions/setup-pnpm
+      - name: Build the UI
+        if: steps.ui-cache.outputs.cache-hit != 'true'
+        run: make ui-build
+
+      - name: Date files by their content
+        run: |
+          { git ls-files -s -z
+            for f in Lilo/Generated/ChromeUIAssets.swift Lilo/Generated/NativeStrings.swift; do
+              printf '100644 %s 0\t%s\0' "$(git hash-object "$f")" "$f"
+            done; } | python3 scripts/pin_mtimes.py
+          defaults write com.apple.dt.XCBuild IgnoreFileSystemDeviceInodeChanges -bool YES
+      - name: Restore the last main release build
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            .derived.noindex/build-app
+            !.derived.noindex/build-app/Logs
+          key: deriveddata-release-${{ hashFiles('Lilo.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved') }}-${{ github.sha }}
+          restore-keys: deriveddata-release-${{ hashFiles('Lilo.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved') }}-
+
+      - name: Download libghostty-vt
+        run: make vt-build
+
+      # Ad-hoc signed, as no LILO_TEAM_ID is set: no Developer ID, no hardened runtime, no notarization.
+      - name: Build
+        env:
+          LILO_FORK_RELEASE: '1'
+          LILO_FORK_VERSION: ${{ steps.tag.outputs.version }}
+          LILO_FORK_TAG: ${{ steps.tag.outputs.tag }}
+        run: make release-archive
+
+      # What keeps the dated release a drop-in replacement that still never touches Sparkle: a build
+      # that lost one of these must not be published.
+      - name: Check the release identity
+        run: |
+          app=build/release/export/Lilo.app
+          plist="$app/Contents/Info.plist"
+          check() { [ "$2" = "$3" ] || { echo "::error::$1 is '$2', not '$3'."; exit 1; }; }
+          check CFBundleIdentifier "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$plist")" fr.arouillard.lilo
+          check CFBundleName "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleName' "$plist")" Lilo
+          check CFBundleShortVersionString "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$plist")" "${{ steps.tag.outputs.version }}"
+          check SUPublicEDKey "$(/usr/libexec/PlistBuddy -c 'Print :SUPublicEDKey' "$plist")" ''
+          check LILOBetaUpdateFeedURL "$(/usr/libexec/PlistBuddy -c 'Print :LILOBetaUpdateFeedURL' "$plist")" 'https://api.github.com/repos/espetro/Lilo/releases?per_page=30'
+          check LILOBetaTag "$(/usr/libexec/PlistBuddy -c 'Print :LILOBetaTag' "$plist")" "${{ steps.tag.outputs.tag }}"
+          codesign --verify --deep --strict "$app"
+          codesign -dv "$app" 2>&1 | grep -q 'flags=.*runtime' \
+            && { echo "::error::The hardened runtime is on: it rejects the ad-hoc signed Sparkle.framework."; exit 1; }
+          echo "Release identity OK"
+
+      - name: Package
+        run: |
+          rm -rf build/fork-release && mkdir -p build/fork-release
+          if make dmg APP="build/release/export/Lilo.app"; then
+            mv build/Lilo.dmg "build/fork-release/Lilo-${{ steps.tag.outputs.tag }}.dmg"
+          else
+            echo "::warning::make dmg failed: the release is published as a zip."
+            ditto -c -k --sequesterRsrc --keepParent build/release/export/Lilo.app "build/fork-release/Lilo-${{ steps.tag.outputs.tag }}.zip"
+          fi
+          cp build/release/dist/Lilo-dSYMs.zip "build/fork-release/Lilo-${{ steps.tag.outputs.tag }}-dSYMs.zip"
+          ls -l build/fork-release
+
+      # A full release, not a prerelease: it is the fork's production build. The notes name the base
+      # version, the date and the commit, so two dated releases of the same base compare by date.
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          {
+            echo "Lilo ${{ steps.tag.outputs.version }} — the espetro/Lilo fork's production release of ${{ steps.tag.outputs.date }}."
+            echo
+            echo "Drop-in replacement for an installed Lilo (same bundle id and data folder). Unsigned: see docs/FORK-RELEASES.md."
+            echo
+            echo "- Base version: ${{ steps.tag.outputs.semver }}"
+            echo "- Release date: ${{ steps.tag.outputs.date }}"
+            echo "- Commit: $GITHUB_SHA"
+            echo "- Built: $(date -u '+%Y-%m-%d %H:%M UTC')"
+            echo "- Run: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+          } > "$RUNNER_TEMP/notes.md"
+          gh release create "${{ steps.tag.outputs.tag }}" "build/fork-release/Lilo-${{ steps.tag.outputs.tag }}".* \
+            --repo "$GITHUB_REPOSITORY" \
+            --target "$GITHUB_SHA" \
+            --title "Lilo ${{ steps.tag.outputs.version }}" \
+            --notes-file "$RUNNER_TEMP/notes.md"
