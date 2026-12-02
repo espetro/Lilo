@@ -1,0 +1,3 @@
+kind: Added
+body: Community plugins can be installed from a folder, a git URL or a checksum-verified tarball, then reviewed, enabled and reloaded from the Plugins settings
+time: 2026-12-01T16:45:27-08:00

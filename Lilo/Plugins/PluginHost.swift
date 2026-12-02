@@ -17,6 +17,7 @@ final class PluginHost {
     var onChanged: (() -> Void)?
 
     private let registry: PluginRegistry
+    private let installer: PluginInstaller
     private weak var settingsStore: SettingsStore?
     private let secrets: any PluginSecretStore
     private let tabs: PluginTabsAdapter
@@ -28,11 +29,13 @@ final class PluginHost {
 
     init(
         settingsStore: SettingsStore, registry: PluginRegistry, secrets: any PluginSecretStore,
+        installer: PluginInstaller,
         tabs: PluginTabsAdapter = PluginTabsAdapter(),
         makeScheduler: @escaping (PluginRecord) -> any PluginScheduler = PluginHost.defaultScheduler
     ) {
         self.settingsStore = settingsStore
         self.registry = registry
+        self.installer = installer
         self.secrets = secrets
         self.tabs = tabs
         self.makeScheduler = makeScheduler
@@ -58,6 +61,7 @@ final class PluginHost {
             settingsStore: settingsStore,
             registry: PluginRegistry(roots: roots, supportRoot: Self.defaultSupportRoot),
             secrets: secrets,
+            installer: PluginInstaller(userRoot: Self.defaultUserRoot),
             tabs: tabs
         )
     }
@@ -79,6 +83,42 @@ final class PluginHost {
         await armScheduledPlugins()
         if result.changed { onChanged?() }
         return result
+    }
+
+    /// Restarts a plugin and rescans its folder. The session is lazy, so stopping here is enough:
+    /// its next tool call, wake or panel action spawns against the current manifest.
+    func reload(id: String) async {
+        await sessions[id]?.stop()
+        sessions.removeValue(forKey: id)
+        watchers.removeValue(forKey: id)
+        schedulers.removeValue(forKey: id)
+        await refresh()
+    }
+
+    /// Installs an unpacked folder and rescans. The plugin stays disabled until the panel's
+    /// approval flow enables it; installation is file placement, never consent.
+    func installUnpacked(from url: URL) async -> Result<String, PluginInstaller.Failure> {
+        do {
+            let id = try installer.installUnpacked(from: url)
+            await refresh()
+            return .success(id)
+        } catch let failure as PluginInstaller.Failure {
+            return .failure(failure)
+        } catch {
+            return .failure(.installFailed)
+        }
+    }
+
+    func installRemote(from url: String, sha256: String?) async -> Result<String, PluginInstaller.Failure> {
+        do {
+            let id = try await installer.installRemote(from: url, sha256: sha256)
+            await refresh()
+            return .success(id)
+        } catch let failure as PluginInstaller.Failure {
+            return .failure(failure)
+        } catch {
+            return .failure(.installFailed)
+        }
     }
 
     /// For each enabled plugin holding `schedule`: pick up fires that landed while Lilo was
@@ -132,6 +172,17 @@ final class PluginHost {
 
     func setEnabled(_ enabled: Bool, for id: String) {
         guard let store = settingsStore else { return }
+        let wasEnabled = store.enabledPluginIDs.contains(id)
+        if enabled || wasEnabled, store.pluginCapabilityGrants[id] == nil, let record = record(id: id) {
+            // The enable sheet is the approval act: the first enable freezes the manifest's
+            // declared capabilities as the grant baseline. An empty list still writes, so a
+            // permissionless plugin is approved too rather than asked on every enable. A plugin
+            // enabled before this approval state existed gets the same baseline when it is first
+            // disabled, so flipping its switch does not manufacture a new review.
+            var grants = store.pluginCapabilityGrants
+            grants[id] = (record.manifest?.capabilities ?? []).map(\.rawValue)
+            store.pluginCapabilityGrants = grants
+        }
         var ids = store.enabledPluginIDs
         if enabled { ids.insert(id) } else { ids.remove(id) }
         store.enabledPluginIDs = ids
@@ -147,7 +198,7 @@ final class PluginHost {
 
     /// A UI-set setting: password types land in the Keychain, the rest in the settings table.
     func setSetting(name: String, value: JSONValue, for id: String) {
-        guard let store = settingsStore else { return }
+        guard settingsStore != nil else { return }
         if settingSpec(named: name, in: record(id: id))?.type == .password {
             if case .string(let secret) = value { try? secrets.setSecret(secret, for: id, name: name) }
             return
@@ -210,8 +261,12 @@ final class PluginHost {
             "version": manifest?.version ?? "",
             "enabled": isEnabled(record),
             "running": running,
+            "bundled": record.bundled,
+            "approved": isApproved(record),
+            "entry": manifest?.entry ?? "",
+            "entryKind": entryKind(of: record),
             "capabilities": (manifest?.capabilities ?? []).map(\.rawValue),
-            "grantedCapabilities": grantedCapabilities(for: record).map(\.rawValue),
+            "grantedCapabilities": (isApproved(record) ? grantedCapabilities(for: record) : []).map(\.rawValue),
             "settings": settings,
             "settingValues": settingValues,
             "supportDir": record.supportDirectory.path
@@ -219,6 +274,22 @@ final class PluginHost {
         if let icon = record.iconDataURL { row["icon"] = icon }
         if let reason = record.rejectionReason { row["rejectionReason"] = reason }
         return row
+    }
+
+    /// Bundled plugins ship with Lilo's own review; a user plugin is approved once enabled or
+    /// once its first enable wrote the grant baseline. Installed disabled means both are false.
+    private func isApproved(_ record: PluginRecord) -> Bool {
+        record.bundled || isEnabled(record) || settingsStore?.pluginCapabilityGrants[record.id] != nil
+    }
+
+    /// The panel states what kind of executable it is about to run. The shebang bytes are the
+    /// signal; everything else is opaque binary to the user even when it is a script without one.
+    private func entryKind(of record: PluginRecord) -> String {
+        guard let entry = record.manifest?.entry,
+              let handle = try? FileHandle(forReadingFrom: record.folder.appendingPathComponent(entry)) else { return "binary" }
+        defer { try? handle.close() }
+        let magic = (try? handle.read(upToCount: 2)) ?? Data()
+        return magic == Data([0x23, 0x21]) ? "script" : "binary"
     }
 
     private func isEnabled(_ record: PluginRecord) -> Bool {

@@ -1313,7 +1313,7 @@
     "process": "Processus",
     "stop": "Arrêter le processus",
     "grantTitle": "Activer {name} ?",
-    "grantMessage": "{name} demande ces autorisations. Vous pourrez révoquer chacune plus tard dans les réglages du plugin.",
+    "grantMessage": "{name} s’exécutera une fois activé. Examinez-le avant de continuer ; vous pourrez révoquer ses permissions dans ses réglages.",
     "grantEnable": "Activer",
     "capabilities": {
       "schedule": "S'exécuter selon un calendrier",
@@ -1324,6 +1324,24 @@
       "settingsStore": "Enregistrer ses réglages",
       "uiSurface": "Afficher son propre panneau",
       "filesPluginDir": "Utiliser son propre dossier"
+    },
+    "loadUnpacked": "Charger un plugin décompressé…",
+    "installURL": "Installer depuis une URL…",
+    "installURLMessage": "Installez un plugin depuis une URL git ou une archive tar. Il reste désactivé jusqu’à ce que vous l’examiniez et l’activiez.",
+    "installURLPlaceholder": "https://example.com/plugin.git",
+    "checksumLabel": "Somme de contrôle SHA-256 (facultative)",
+    "developer": "Développeur",
+    "grantSettings": "Réglages demandés",
+    "secret": "secret",
+    "entryKinds": {
+      "script": "Script, exécuté avec vos permissions",
+      "binary": "Binaire, exécuté avec vos permissions"
+    },
+    "errors": {
+      "invalidURL": "Saisissez une URL HTTPS de dépôt git ou d’archive tar.",
+      "alreadyInstalled": "Ce plugin est déjà installé.",
+      "checksumMismatch": "La somme de contrôle ne correspond pas à l’archive.",
+      "invalidPlugin": "Ceci n’est pas un plugin Lilo valide."
     }
   },
   "commandBar": {
@@ -2179,14 +2197,6 @@
     "Command failed": "Échec de la commande",
     "Command finished": "Commande terminée",
     "Waiting for your answer": "Attend votre réponse",
-    "Open Lilo to answer.": "Ouvrez Lilo pour répondre.",
-    "%@ wants to control Lilo": "%@ veut piloter Lilo",
-    "%@ wants to use the profile %@": "%@ veut utiliser le profil %@",
-    "%@ wants to click \"%@\" in %@ (%@).": "%@ veut cliquer sur « %@ » dans %@ (%@).",
-    "%@ wants to press Enter to submit \"%@\" in %@ (%@).": "%@ veut appuyer sur Entrée pour valider « %@ » dans %@ (%@).",
-    "%@ wants to upload %@ to %@.": "%@ veut envoyer %@ à %@.",
-    "%@ wants to send \"%@\" from %@ (%@), with your cookies.": "%@ veut envoyer la requête « %@ » depuis %@ (%@), avec vos cookies.",
-    "%@ wants to run the tool \"%@\".": "%@ veut exécuter l'outil « %@ ».",
     "Reply": "Répondre",
     "Send": "Envoyer",
     "%@ failed with exit code %d after %@.": "%@ a échoué avec le code %d après %@.",

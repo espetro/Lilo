@@ -22,6 +22,22 @@ const CAPABILITY_LABEL_KEYS: Record<string, string> = {
 
 export const capabilityLabelKey = (capability: string): string | undefined => CAPABILITY_LABEL_KEYS[capability];
 
+/** Catalog keys of the installer failures the host reports; anything else takes the generic one. */
+export const installErrorKey = (code: string | undefined): string => {
+	switch (code) {
+		case "invalidURL":
+			return "plugins.errors.invalidURL";
+		case "alreadyInstalled":
+			return "plugins.errors.alreadyInstalled";
+		case "checksumMismatch":
+			return "plugins.errors.checksumMismatch";
+		case "invalidPlugin":
+			return "plugins.errors.invalidPlugin";
+		default:
+			return "urlToast.installFailed";
+	}
+};
+
 const text = (value: unknown): string => (typeof value === "string" ? value : "");
 const textList = (value: unknown): string[] => (Array.isArray(value) ? value.filter((entry): entry is string => typeof entry === "string") : []);
 
@@ -58,6 +74,10 @@ export function coercePluginRow(raw: Partial<PluginRow> | null | undefined): Plu
 		icon: iconURL(raw?.icon),
 		enabled: raw?.enabled === true && !rejectionReason,
 		running: raw?.running === true,
+		bundled: raw?.bundled === true,
+		approved: raw?.approved === true,
+		entry: text(raw?.entry),
+		entryKind: raw?.entryKind === "script" ? "script" : "binary",
 		...(rejectionReason ? { rejectionReason } : {}),
 		capabilities: textList(raw?.capabilities),
 		grantedCapabilities: textList(raw?.grantedCapabilities),

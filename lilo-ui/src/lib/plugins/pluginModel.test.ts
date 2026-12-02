@@ -3,6 +3,7 @@ import test from "node:test";
 import {
 	capabilityLabelKey,
 	coercePluginRow,
+	installErrorKey,
 	missingRequiredSettings,
 	parseSettingInput,
 	pluginStatus,
@@ -17,6 +18,24 @@ const row = (overrides: Partial<PluginRow> = {}): PluginRow =>
 test("a row with no id is dropped, and a missing title shows the id", () => {
 	assert.equal(coercePluginRow({ title: "Nameless" }), null);
 	assert.equal(row({ title: "" }).title, "com.example.checks");
+});
+
+
+test("install state and entry metadata are coerced with safe defaults", () => {
+	const plugin = row({ bundled: true, approved: true, entry: "bin/checks.sh", entryKind: "script" });
+	assert.equal(plugin.bundled, true);
+	assert.equal(plugin.approved, true);
+	assert.equal(plugin.entry, "bin/checks.sh");
+	assert.equal(plugin.entryKind, "script");
+	assert.equal(row().entryKind, "binary");
+});
+
+test("install failure codes map to catalog keys, unknown ones to the generic failure", () => {
+	assert.equal(installErrorKey("invalidURL"), "plugins.errors.invalidURL");
+	assert.equal(installErrorKey("alreadyInstalled"), "plugins.errors.alreadyInstalled");
+	assert.equal(installErrorKey("checksumMismatch"), "plugins.errors.checksumMismatch");
+	assert.equal(installErrorKey("invalidPlugin"), "plugins.errors.invalidPlugin");
+	assert.equal(installErrorKey(undefined), "urlToast.installFailed");
 });
 
 test("a rejected manifest is never enabled, whatever the host says", () => {

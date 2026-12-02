@@ -1313,7 +1313,7 @@
     "process": "Processo",
     "stop": "Parar processo",
     "grantTitle": "Ativar {name}?",
-    "grantMessage": "{name} pede estas permissões. Você pode revogar cada uma depois, nos ajustes do plugin.",
+    "grantMessage": "{name} será executado quando ativado. Revise antes de continuar; você pode revogar permissões depois nos ajustes do plugin.",
     "grantEnable": "Ativar",
     "capabilities": {
       "schedule": "Executar em uma programação",
@@ -1324,6 +1324,24 @@
       "settingsStore": "Guardar seus próprios ajustes",
       "uiSurface": "Mostrar um painel próprio",
       "filesPluginDir": "Usar sua própria pasta"
+    },
+    "loadUnpacked": "Carregar plugin descompactado…",
+    "installURL": "Instalar de URL…",
+    "installURLMessage": "Instale um plugin de uma URL git ou tarball. Ele permanece desativado até você revisar e ativar.",
+    "installURLPlaceholder": "https://example.com/plugin.git",
+    "checksumLabel": "Soma de verificação SHA-256 (opcional)",
+    "developer": "Desenvolvimento",
+    "grantSettings": "Ajustes solicitados",
+    "secret": "secreto",
+    "entryKinds": {
+      "script": "Script, executa como você",
+      "binary": "Binário, executa como você"
+    },
+    "errors": {
+      "invalidURL": "Digite uma URL HTTPS de git ou tarball.",
+      "alreadyInstalled": "Este plugin já está instalado.",
+      "checksumMismatch": "A soma de verificação não corresponde ao arquivo.",
+      "invalidPlugin": "Este não é um plugin Lilo válido."
     }
   },
   "commandBar": {
@@ -2179,14 +2197,6 @@
     "Command failed": "O comando falhou",
     "Command finished": "Comando concluído",
     "Waiting for your answer": "Aguardando sua resposta",
-    "Open Lilo to answer.": "Abra o Lilo para responder.",
-    "%@ wants to control Lilo": "%@ quer controlar o Lilo",
-    "%@ wants to use the profile %@": "%@ quer usar o perfil %@",
-    "%@ wants to click \"%@\" in %@ (%@).": "%@ quer clicar em \"%@\" em %@ (%@).",
-    "%@ wants to press Enter to submit \"%@\" in %@ (%@).": "%@ quer pressionar Enter para enviar \"%@\" em %@ (%@).",
-    "%@ wants to upload %@ to %@.": "%@ quer enviar %@ para %@.",
-    "%@ wants to send \"%@\" from %@ (%@), with your cookies.": "%@ quer enviar \"%@\" de %@ (%@), com seus cookies.",
-    "%@ wants to run the tool \"%@\".": "%@ quer executar a ferramenta \"%@\".",
     "Reply": "Responder",
     "Send": "Enviar",
     "%@ failed with exit code %d after %@.": "%@ falhou com o código de saída %d após %@.",

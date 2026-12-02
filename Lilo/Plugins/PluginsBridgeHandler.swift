@@ -2,23 +2,26 @@ import AppKit
 import Foundation
 import PluginCore
 
-/// The plugins panel's native side, against the fixed contract in `protocol.ts`: the six
-/// commands below, and a `pluginsChanged` push with the full `BridgePluginRow` list after each —
+/// The plugins panel's native side, against the fixed contract in `protocol.ts`: the commands
+/// below, and a `pluginsChanged` push with the full `BridgePluginRow` list after each —
 /// `getPlugins` included, since it is how the panel first asks for the list.
 @MainActor
 final class PluginsBridgeHandler: BridgeHandler {
 
     let handledActions: Set<String> = [
         "getPlugins", "setPluginEnabled", "setPluginSetting",
-        "revokePluginCapability", "showPluginInFinder", "stopPlugin"
+        "revokePluginCapability", "showPluginInFinder", "stopPlugin",
+        "loadUnpackedPlugin", "installPluginFromURL", "reloadPlugin"
     ]
 
     private let host: PluginHost
     private weak var bridgeRouter: BridgeRouter?
+    private let windowProvider: () -> NSWindow?
 
-    init(host: PluginHost, bridgeRouter: BridgeRouter) {
+    init(host: PluginHost, bridgeRouter: BridgeRouter, windowProvider: @escaping () -> NSWindow? = { nil }) {
         self.host = host
         self.bridgeRouter = bridgeRouter
+        self.windowProvider = windowProvider
     }
 
     func handle(message: BridgeMessage) async -> Any? {
@@ -57,10 +60,73 @@ final class PluginsBridgeHandler: BridgeHandler {
                 publish()
             }
 
+        case "loadUnpackedPlugin":
+            presentUnpackedPicker()
+
+        case "installPluginFromURL":
+            guard let url = message.string("url") else {
+                publishInstallFinished(action: "url", result: .failure(.invalidURL))
+                break
+            }
+            let result = await host.installRemote(from: url, sha256: message.string("sha256"))
+            publishInstallFinished(action: "url", result: result)
+            publish()
+
+        case "reloadPlugin":
+            if let id = message.string("id") {
+                await host.reload(id: id)
+                publish()
+            }
+
         default:
             break
         }
         return nil
+    }
+
+    /// The folder picker stays native: the web panel cannot enumerate the user's disks, and the
+    /// sheet makes the folder choice itself the consent boundary for placing a development link.
+    private func presentUnpackedPicker() {
+        let panel = NSOpenPanel()
+        panel.canChooseFiles = false
+        panel.canChooseDirectories = true
+        panel.allowsMultipleSelection = false
+        panel.canCreateDirectories = false
+        panel.prompt = "Load".localized
+        let complete: (URL) -> Void = { [host, weak self] url in
+            Task { @MainActor in
+                let result = await host.installUnpacked(from: url)
+                self?.publishInstallFinished(action: "unpacked", result: result)
+                self?.publish()
+            }
+        }
+        let cancel: () -> Void = { [weak self] in
+            self?.bridgeRouter?.send(event: "pluginInstallFinished", data: ["action": "unpacked", "ok": false, "code": "cancelled"])
+        }
+        if let window = windowProvider() {
+            panel.beginSheetModal(for: window) { response in
+                guard response == .OK, let url = panel.url else { return cancel() }
+                complete(url)
+            }
+        } else if panel.runModal() == .OK, let url = panel.url {
+            complete(url)
+        } else {
+            cancel()
+        }
+    }
+
+    private func publishInstallFinished(action: String, result: Result<String, PluginInstaller.Failure>) {
+        var data: [String: Any] = ["action": action]
+        switch result {
+        case .success(let id):
+            data["ok"] = true
+            data["pluginID"] = id
+        case .failure(let failure):
+            data["ok"] = false
+            data["code"] = failure.code
+            if let detail = failure.detail { data["detail"] = detail }
+        }
+        bridgeRouter?.send(event: "pluginInstallFinished", data: data)
     }
 
     private func publish() {

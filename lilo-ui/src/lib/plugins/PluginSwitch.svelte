@@ -23,9 +23,15 @@
 
 <UiToggle
   bind:checked={shown}
-  disabled={Boolean(plugin.rejectionReason) || isPluginPending(plugin.id)}
+  disabled={Boolean(plugin.rejectionReason)}
   ariaLabel={t("plugins.enabledToggleLabel", { name: plugin.title })}
   onchange={(checked) => {
+    // A pending switch stays clickable so its focus is not dropped when the host answers; the
+    // store owns the in-flight change, so a second tap only snaps back.
+    if (isPluginPending(plugin.id)) {
+      shown = !checked;
+      return;
+    }
     if (!onenable(checked)) shown = plugin.enabled;
   }}
 />

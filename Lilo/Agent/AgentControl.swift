@@ -419,12 +419,12 @@ final class AgentControl {
             "action": action ?? NSNull()
         ]
         let windows = context.windows.windows
-        // The drawers know the question by its request id, which the core adds; the notification carries
-        // the same dictionary, whose tap opens a window at the question.
+        // The drawers know the question by its request id, which the core adds. The notification
+        // names only the agent: a page's labels and titles stay off the lock screen.
         let notify = windows.isEmpty || Headless.isOn
-        unsafe consentCore.presentAsNotification = { [weak self] requestId, request in
-            guard let self else { return }
-            unsafe Self.consentNotificationPoster(Self.notification(requestId: requestId, request: request))
+        unsafe consentCore.presentAsNotification = { requestId, request in
+            let notification = Self.notification(requestId: requestId, clientName: request["clientName"] as? String ?? "")
+            return await Self.postConsentNotification(notification)
         }
         unsafe consentCore.present = { [weak self] _, request in
             for window in (self?.shows(tabId, among: self?.context?.windows.windows ?? []) ?? []) {
@@ -465,31 +465,22 @@ final class AgentControl {
         }
     }
 
-    /// Posts the notification of a question no window could show; tests substitute a recorder.
-    nonisolated(unsafe) static var consentNotificationPoster: (sending UNNotificationRequest) -> Void = { UNUserNotificationCenter.requestAuthorizationAndAdd($0) }
+    /// Posts the notification of a question no window could show, false when the user turned Lilo's
+    /// notifications off. The one seam the tests replace, as a test run cannot grant notifications.
+    static var postConsentNotification: @MainActor (sending UNNotificationRequest) async -> Bool = { request in
+        let center = UNUserNotificationCenter.current()
+        guard (try? await center.requestAuthorization(options: [.alert, .sound])) == true else { return false }
+        return (try? await center.add(request)) != nil
+    }
 
     nonisolated static func consentNotificationId(_ requestId: String) -> String { "lilo.agent.consent.\(requestId)" }
 
-    /// The notification of a question no window could show, worded as the drawer asks it.
-    private nonisolated static func notification(requestId: String, request: [String: Any]) -> sending UNNotificationRequest {
+    /// The notification of a question no window could show. Its tap carries the request id only;
+    /// the held question in `AgentConsentCore` is what the reopened drawer shows.
+    private static func notification(requestId: String, clientName: String) -> sending UNNotificationRequest {
         let content = UNMutableNotificationContent()
-        let name = request["clientName"] as? String ?? ""
-        let profileName = request["profileName"] as? String ?? ""
-        if let action = request["action"] as? [String: String] {
-            let label = action["label"] ?? "", site = action["site"] ?? "", tab = action["tab"] ?? ""
-            content.title = switch action["kind"] {
-            case "enter": unsafe String(format: "%@ wants to press Enter to submit \"%@\" in %@ (%@).".localized, name, label, tab, site)
-            case "fetch": unsafe String(format: "%@ wants to send \"%@\" from %@ (%@), with your cookies.".localized, name, label, tab, site)
-            case "upload": unsafe String(format: "%@ wants to upload %@ to %@.".localized, name, label, site)
-            case "tool": unsafe String(format: "%@ wants to run the tool \"%@\".".localized, name, label)
-            default: unsafe String(format: "%@ wants to click \"%@\" in %@ (%@).".localized, name, label, tab, site)
-            }
-        } else {
-            content.title = profileName.isEmpty
-                ? unsafe String(format: "%@ wants to control Lilo".localized, name)
-                : unsafe String(format: "%@ wants to use the profile %@".localized, name, profileName)
-        }
-        content.body = "Open Lilo to answer.".localized
+        content.title = displayName(clientName)
+        content.body = "Waiting for your answer".localized
         content.sound = .default
         content.threadIdentifier = "lilo.agent.consent"
         content.userInfo = ["agentConsentRequestId": requestId]

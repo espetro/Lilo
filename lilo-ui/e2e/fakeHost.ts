@@ -289,7 +289,10 @@ export async function installFakeHost(
 			if (plugin && action === "setPluginEnabled") {
 				plugin.enabled = payload.enabled === true && !plugin.rejectionReason;
 				plugin.running = plugin.enabled;
-				if (plugin.enabled) plugin.grantedCapabilities = [...plugin.capabilities];
+				if (plugin.enabled) {
+					plugin.approved = true;
+					plugin.grantedCapabilities = [...plugin.capabilities];
+				}
 			} else if (plugin && action === "setPluginSetting") {
 				plugin.settingValues[payload.name as string] = payload.value as string | number | boolean;
 			} else if (plugin && action === "revokePluginCapability") {
@@ -317,6 +320,7 @@ export async function installFakeHost(
 				case "revokePluginCapability":
 				case "showPluginInFinder":
 				case "stopPlugin":
+				case "reloadPlugin":
 					handlePlugin(message.action, message.payload ?? {});
 					break;
 				case "commitSidebarDrop":
