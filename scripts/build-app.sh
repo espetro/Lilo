@@ -114,13 +114,14 @@ if [ "${LILO_BETA:-}" = 1 ]; then
 fi
 
 # Fork-only (espetro/Lilo, never sent upstream): LILO_FORK_RELEASE=1 builds the dated production release of
-# .github/workflows/release-fork.yml, tagged v<semver>-<date> (e.g. v0.21.0-2026.12.02). It keeps the production
-# identity (fr.arouillard.lilo, so it is a drop-in replacement) but carries the date in its version string
-# (0.21.0+2026.12.02) and watches the fork's plain release feed instead of Sparkle, whose key it has not.
+# .github/workflows/release-fork.yml, tagged v<semver>-<date>-<iter> (e.g. v0.21.0-2026.12.02-1). It keeps the
+# production identity (fr.arouillard.lilo, so it is a drop-in replacement) but carries the date and the build
+# of that day in its version string (0.21.0+2026.12.02.1) and watches the fork's plain release feed instead
+# of Sparkle, whose key it has not.
 FORK_SETTINGS=()
 if [ "${LILO_FORK_RELEASE:-}" = 1 ]; then
-    FORK_VERSION="${LILO_FORK_VERSION:?LILO_FORK_RELEASE=1 needs LILO_FORK_VERSION (0.21.0+2026.12.02)}"
-    FORK_TAG="${LILO_FORK_TAG:?LILO_FORK_RELEASE=1 needs LILO_FORK_TAG (v0.21.0-2026.12.02)}"
+    FORK_VERSION="${LILO_FORK_VERSION:?LILO_FORK_RELEASE=1 needs LILO_FORK_VERSION (0.21.0+2026.12.02.1)}"
+    FORK_TAG="${LILO_FORK_TAG:?LILO_FORK_RELEASE=1 needs LILO_FORK_TAG (v0.21.0-2026.12.02-1)}"
     FORK_SETTINGS=(
         "MARKETING_VERSION=$FORK_VERSION"
         SPARKLE_PUBLIC_ED_KEY=
