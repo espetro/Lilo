@@ -6,17 +6,18 @@ They exist only on the fork and are never sent upstream: nothing in them, the `f
 | | Fork beta | Fork release |
 |---|---|---|
 | Workflow | `beta.yml` | `release-fork.yml` |
-| Trigger | every push to `develop` | a `v<semver>-<date>` tag |
-| Tag | `beta-N` (the run number) | `v0.21.0-2026.12.02` |
+| Trigger | every push to `develop` | a `v<semver>-<date>-<iter>` tag |
+| Tag | `beta-N` (the run number) | `v0.21.0-2026.12.02-1` |
 | Release | prerelease | full release |
 | Identity | `fr.arouillard.lilo.beta` | `fr.arouillard.lilo` (production) |
 | Install | beside the installed Lilo | over it, as a drop-in replacement |
 
 ## The dated production release
 
-A `v<semver>-<date>` tag (for example `v0.21.0-2026.12.02`) builds the Release configuration with `LILO_FORK_RELEASE=1` and publishes a full GitHub release.
+A `v<semver>-<date>-<iter>` tag (for example `v0.21.0-2026.12.02-1`) builds the Release configuration with `LILO_FORK_RELEASE=1` and publishes a full GitHub release.
+The iteration counts the builds of one day, starting at 0, so a day can hold several.
 The app keeps the production identity (bundle id `fr.arouillard.lilo`, data folder `~/Library/Application Support/Lilo`), so it replaces an installed Lilo instead of sitting beside it: same spaces, same agent socket, same preferences.
-The version string carries the date as build metadata (`0.21.0+2026.12.02`), so two releases of the same base version compare by date, and What's New keys on the base version alone.
+The version string carries the date and the iteration as build metadata (`0.21.0+2026.12.02.1`), so two releases compare by date and then by iteration, and What's New keys on the base version alone.
 The tag is never a bare `v<semver>`, so upstream's `release.yml` (gated to Alexays/Lilo) can never fire on it, and `beta-N` never matches it.
 
 The build is ad-hoc signed and not notarized, like the beta: see [Unsigned](#unsigned) below.
@@ -25,8 +26,8 @@ It cannot update itself through Sparkle, whose key the fork has not; it watches 
 To publish one:
 
 ```
-git tag v0.21.0-2026.12.02 <commit on develop>
-git push origin v0.21.0-2026.12.02
+git tag v0.21.0-2026.12.02-0 <commit on develop>
+git push origin v0.21.0-2026.12.02-0
 ```
 
 The workflow refuses a tag that is not on `develop`.
@@ -34,7 +35,7 @@ The workflow refuses a tag that is not on `develop`.
 To build one locally (this builds, it does not install or launch anything):
 
 ```
-LILO_FORK_RELEASE=1 LILO_FORK_VERSION=0.21.0+2026.12.02 LILO_FORK_TAG=v0.21.0-2026.12.02 make release-archive
+LILO_FORK_RELEASE=1 LILO_FORK_VERSION=0.21.0+2026.12.02.1 LILO_FORK_TAG=v0.21.0-2026.12.02-1 make release-archive
 ```
 
 ## The beta
@@ -76,7 +77,7 @@ Both still offer to be the default browser: pick one.
 
 It cannot update itself through Sparkle: the build has no Sparkle public key, so no update check starts and no appcast is read.
 Instead, `BetaUpdateChecker` reads the fork's GitHub releases list once on launch (the URL lives in `LILOBetaUpdateFeedURL`, set by `scripts/build-app.sh` when `LILO_BETA=1` or `LILO_FORK_RELEASE=1`) and compares the newest tag of its own scheme with the one the workflow stamped into this build (`LILOBetaTag`; an unstamped local build keeps the tag its first check saw).
-A beta build tracks the `beta-N` tags, a dated release the `v<semver>-<date>` ones, so neither ever hides the other.
+A beta build tracks the `beta-N` tags, a dated release the `v<semver>-<date>-<iter>` ones, so neither ever hides the other.
 When a newer one exists, the Update channel section of Settings > General shows a row that opens its release page; the download and install stay manual.
 That section's channel selector (Stable / Beta) turns the feed check off and on, and its Beta feed URL field overrides the compiled-in `LILOBetaUpdateFeedURL` at runtime, so another fork's beta can point at its own releases; emptying the field restores the built-in feed.
 A build without a feed (an upstream release Lilo) hides the whole section.

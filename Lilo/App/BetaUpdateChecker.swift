@@ -89,7 +89,7 @@ final class BetaUpdateChecker {
 
     /// The largest tag of the installed build's scheme in the feed's JSON array, so "newest" survives a
     /// re-numbering tag or a release published out of order. A beta build tracks `beta-N` tags, a dated
-    /// release `v<semver>-<date>` ones: the two schemes never compare, so one never hides the other.
+    /// release `v<semver>-<date>-<iter>` ones: the two schemes never compare, so one never hides the other.
     nonisolated static func newestTag(in data: Data, like installed: String = "") -> String? {
         guard let releases = try? JSONSerialization.jsonObject(with: data) as? [[String: Any]] else { return nil }
         let dated = installed.hasPrefix("v")
@@ -109,19 +109,23 @@ final class BetaUpdateChecker {
         return releases.first { $0["tag_name"] as? String == tag }.flatMap { $0["html_url"] as? String } ?? ""
     }
 
-    /// The comparable number of a tag: `beta-N` is N; a fork dated release `v0.21.0-2026.12.02` is
-    /// the date as YYYYMMDD. The two schemes never compare: `newestTag` filters by the installed one.
+    /// The comparable number of a tag: `beta-N` is N; a fork dated release `v0.21.0-2026.12.02-1` is
+    /// the date as YYYYMMDD times 100 plus the iteration, so a later build of the same day is newer.
+    /// The two schemes never compare: `newestTag` filters by the installed one.
     nonisolated static func tagNumber(_ tag: String) -> Int? {
         if tag.hasPrefix("beta-"), let number = Int(tag.dropFirst("beta-".count)) { return number }
-        guard tag.hasPrefix("v"), let dash = tag.lastIndex(of: "-") else { return nil }
-        let date = tag[tag.index(after: dash)...]
+        guard tag.hasPrefix("v") else { return nil }
+        let parts = tag.split(separator: "-", omittingEmptySubsequences: false)
+        guard parts.count == 3, parts[0].count > 1 else { return nil }
+        let date = parts[1], iteration = parts[2]
         let digits = date.filter(\.isNumber)
         guard digits.count == 8, date.count == 10, date[date.index(date.startIndex, offsetBy: 4)] == "-",
-              date[date.index(date.startIndex, offsetBy: 7)] == "-" else { return nil }
-        guard let number = Int(digits) else { return nil }
+              date[date.index(date.startIndex, offsetBy: 7)] == "-", !iteration.isEmpty,
+              iteration.allSatisfy(\.isNumber), let iteration = Int(iteration), (0...99).contains(iteration),
+              let number = Int(digits) else { return nil }
         let year = number / 10000, month = number / 100 % 100, day = number % 100
         guard (2020...2099).contains(year), (1...12).contains(month), (1...31).contains(day) else { return nil }
-        return number
+        return number * 100 + iteration
     }
 
     nonisolated static func isNewer(_ candidate: String, than installed: String) -> Bool {
