@@ -50,7 +50,7 @@ final class PluginHostAPITests: XCTestCase {
         let methods: [(String, PluginCapability)] = [
             ("settings.get", .settingsStore), ("secrets.set", .settingsStore), ("tabs.list", .tabsRead),
             ("tabs.open", .tabsOpen), ("files.read", .filesPluginDir), ("files.write", .filesPluginDir),
-            ("files.list", .filesPluginDir)
+            ("files.list", .filesPluginDir), ("kv.get", .storageKV), ("kv.set", .storageKV), ("kv.delete", .storageKV)
         ]
         for (method, capability) in methods { XCTAssertEqual(PluginHostAPI.capability(for: method), capability, method) }
         XCTAssertNil(PluginHostAPI.capability(for: "mystery.call"))
@@ -60,7 +60,8 @@ final class PluginHostAPITests: XCTestCase {
         let api = api(Grants([.settingsStore]))
         for (method, body) in [
             ("tabs.list", [:]), ("tabs.open", ["url": JSONValue.string("https://example.com")]),
-            ("files.write", ["path": .string("a"), "content": .string("x")]), ("files.list", [:])
+            ("files.write", ["path": .string("a"), "content": .string("x")]), ("files.list", [:]),
+            ("kv.set", ["key": .string("a"), "value": .string("x")])
         ] {
             let result = await api.handle(method, params: params(body))
             XCTAssertEqual(result, .failure(.capabilityNotGranted), method)
@@ -102,6 +103,36 @@ final class PluginHostAPITests: XCTestCase {
         XCTAssertEqual(escape, .failure(.invalidParams("Path must stay inside the plugin's folder")))
         let missing = await api.handle("files.read", params: .null)
         XCTAssertEqual(missing, .failure(.invalidParams("Missing or invalid params for files.read")))
+    }
+
+
+    func testKeyValueStoragePersistsPerPluginAndDeletes() async throws {
+        let value: JSONValue = .object(["items": .array([.string("one"), .number(2)]), "done": .bool(false)])
+        let api = api(Grants([.storageKV]))
+        _ = try await api.handle("kv.set", params: params(["key": .string("state"), "value": value])).get()
+        let stored = try await api.handle("kv.get", params: params(["key": .string("state")])).get()
+        XCTAssertEqual(stored, value)
+
+        let reopened = self.api(Grants([.storageKV]))
+        let persisted = try await reopened.handle("kv.get", params: params(["key": .string("state")])).get()
+        XCTAssertEqual(persisted, value)
+        XCTAssertTrue(FileManager.default.fileExists(atPath: support.appendingPathComponent("storage.json").path))
+
+        _ = try await reopened.handle("kv.delete", params: params(["key": .string("state")])).get()
+        let deleted = try await reopened.handle("kv.get", params: params(["key": .string("state")])).get()
+        XCTAssertEqual(deleted, .null)
+    }
+
+    func testKeyValueStorageRejectsBadKeysAndCorruption() async throws {
+        let api = api(Grants([.storageKV]))
+        for key in ["", String(repeating: "x", count: 257)] {
+            let result = await api.handle("kv.set", params: params(["key": .string(key), "value": .null]))
+            XCTAssertEqual(result, .failure(.invalidParams("A storage key is 1 to 256 UTF-8 bytes")), key)
+        }
+        try FileManager.default.createDirectory(at: support, withIntermediateDirectories: true)
+        try Data("not json".utf8).write(to: support.appendingPathComponent("storage.json"))
+        let result = await api.handle("kv.get", params: params(["key": .string("state")]))
+        XCTAssertEqual(result, .failure(.invalidParams("The plugin key-value store is corrupt")))
     }
 
     func testRevokedGrantTakesEffectOnTheNextCallOverTheSession() async throws {

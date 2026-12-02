@@ -11,6 +11,7 @@ public enum PluginCapability: String, CaseIterable, Codable, Sendable {
     case settingsStore = "settings:store"
     case uiSurface = "ui:surface"
     case filesPluginDir = "files:plugin-dir"
+    case storageKV = "storage:kv"
 }
 
 /// How a plugin-contributed tool's side effects are gated; `commit` and `irreversible` go
