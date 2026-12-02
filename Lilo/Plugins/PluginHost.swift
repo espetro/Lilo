@@ -314,7 +314,10 @@ final class PluginHost {
             "settingValues": settingValues,
             "skills": manifest?.contributes.skills ?? [],
             "skillConflicts": skillConflicts,
-            "supportDir": record.supportDirectory.path
+            "supportDir": record.supportDirectory.path,
+            "toolSchemaBytes": toolSchemaBytes(for: record),
+            "firstFrameBytes": firstFrameBytes(for: record),
+            "lastUsedAt": settingsStore?.pluginUseDates[record.id] ?? 0
         ]
         if let icon = record.iconDataURL { row["icon"] = icon }
         if let reason = record.rejectionReason { row["rejectionReason"] = reason }
@@ -325,6 +328,41 @@ final class PluginHost {
     /// once its first enable wrote the grant baseline. Installed disabled means both are false.
     private func isApproved(_ record: PluginRecord) -> Bool {
         record.bundled || isEnabled(record) || settingsStore?.pluginCapabilityGrants[record.id] != nil
+    }
+
+    /// Serialized bytes of this plugin's contributed tool definitions, in the shape agents receive.
+    /// This is the context cost the manager can compare across plugins without estimating tokens.
+    private func toolSchemaBytes(for record: PluginRecord) -> Int {
+        guard record.valid, let manifest = record.manifest else { return 0 }
+        return manifest.contributes.tools.reduce(0) { total, tool in
+            let definition: [String: Any] = [
+                "name": tool.name,
+                "description": tool.description,
+                "inputSchema": tool.inputSchema.anyObject,
+                "_meta": ["lilo/owner": "plugin:\(record.id)", "lilo/consent": tool.consentTier.rawValue]
+            ]
+            return total + ((try? JSONSerialization.data(withJSONObject: definition))?.count ?? 0)
+        }
+    }
+
+    /// Serialized bytes of the panel catalogs the chrome would carry in a first frame.
+    /// Badge/title patches are small chrome state and deliberately outside this number.
+    private func firstFrameBytes(for record: PluginRecord) -> Int {
+        guard record.valid, let manifest = record.manifest else { return 0 }
+        return manifest.contributes.panels.keys.sorted().reduce(0) { total, panelID in
+            guard let view = panelView(record: record, panelID: panelID),
+                  let data = try? JSONSerialization.data(withJSONObject: view.anyObject) else { return total }
+            return total + data.count
+        }
+    }
+
+    /// Records direct use of a plugin, by an agent tool call or a panel interaction, for the manager.
+    func noteUsed(_ id: String) {
+        guard let store = settingsStore, record(id: id) != nil else { return }
+        var dates = store.pluginUseDates
+        dates[id] = Date().timeIntervalSince1970
+        store.pluginUseDates = dates
+        onChanged?()
     }
 
     /// The panel states what kind of executable it is about to run. The shebang bytes are the
@@ -428,6 +466,7 @@ final class PluginHost {
         if let slot, Self.panelSlots.contains(slot) { state["slot"] = slot }
         states[key] = state
         store.pluginPanelStates = states
+        if open == true { noteUsed(pluginID) }
         guard let open else { return }
         Task {
             if open {
@@ -444,6 +483,7 @@ final class PluginHost {
     func panelAction(pluginID: String, panelID: String, action: String, values: [String: JSONValue]) async {
         guard let session = await session(for: pluginID) else { return }
         guard (try? await session.start()) != nil else { return }
+        noteUsed(pluginID)
         await session.notify("panel.action", params: [
             "panel": .string(panelID), "action": .string(action), "values": .object(values)
         ])

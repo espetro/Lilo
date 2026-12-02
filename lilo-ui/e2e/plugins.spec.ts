@@ -126,6 +126,21 @@ test("a permission is revoked on its own, and enabling again asks for that one o
 	await expect(sheet.locator(".grant-permissions li")).toHaveText(["Read your tabs"]);
 });
 
+test("the detail shows measured context cost and when the plugin last ran a tool", async ({ page }) => {
+	await openPlugins(page);
+	await row(page, "Automations").locator(".row-main").click();
+
+	await expect(page.locator(".ui-list-row").filter({ hasText: "Tool schema" })).toContainText("620 B");
+	await expect(page.locator(".ui-list-row").filter({ hasText: "First frame" })).toContainText("410 B");
+	await expect(page.locator(".ui-list-row").filter({ hasText: "Last used" })).not.toContainText("Never");
+});
+
+test("a plugin whose tools never ran says so", async ({ page }) => {
+	await openPlugins(page);
+	await row(page, "Connectors").locator(".row-main").click();
+	await expect(page.locator(".ui-list-row").filter({ hasText: "Last used" })).toContainText("Never");
+});
+
 test("Show in Finder and Stop Process act on the plugin; Stop shows only while it runs", async ({ page }) => {
 	await openPlugins(page);
 	await row(page, "Automations").locator(".row-main").click();

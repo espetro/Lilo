@@ -27,6 +27,7 @@ enum AgentPluginTools {
             try await control.approvePluginTool(name, pluginTitle: manifest.title, session: session)
             AgentCallSent.current?.write = true
         }
+        host.noteUsed(record.id)
         let result: JSONValue
         do {
             result = try await plugin.request("tools/call", params: [
