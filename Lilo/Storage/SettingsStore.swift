@@ -337,6 +337,21 @@ final class SettingsStore {
         }
     }
 
+    /// Last direct use of a plugin, by plugin id, as Unix seconds.
+    /// The manager uses it for the cost readout; it is not consent or audit state.
+    var pluginUseDates: [String: TimeInterval] {
+        get {
+            guard let json = get("pluginUseDates"),
+                  let data = json.data(using: .utf8),
+                  let dict = try? JSONDecoder().decode([String: TimeInterval].self, from: data) else { return [:] }
+            return dict
+        }
+        set {
+            let json = (try? String(data: JSONEncoder().encode(newValue), encoding: .utf8)) ?? "{}"
+            set("pluginUseDates", value: json)
+        }
+    }
+
     /// User-owned notch panel placement and open state, by `<plugin id>/<panel id>`. Values are
     /// small string dictionaries (`slot`, `open`) so a newer host can ignore keys it does not know.
     var pluginPanelStates: [String: [String: String]] {
