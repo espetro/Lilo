@@ -477,7 +477,7 @@ final class AgentControl {
 
     /// The notification of a question no window could show. Its tap carries the request id only;
     /// the held question in `AgentConsentCore` is what the reopened drawer shows.
-    private nonisolated static func notification(requestId: String, clientName: String) -> sending UNNotificationRequest {
+    private static func notification(requestId: String, clientName: String) -> sending UNNotificationRequest {
         let content = UNMutableNotificationContent()
         content.title = displayName(clientName)
         content.body = "Waiting for your answer".localized

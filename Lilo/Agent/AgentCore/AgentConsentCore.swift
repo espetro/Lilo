@@ -39,7 +39,7 @@ final class AgentConsentCore {
     var requestAttention: () -> Void = {}
     /// A question's surface went away (all windows closed): it is never answered by absence, it waits
     /// in a notification whose tap reopens a surface at it. False when even the notification cannot post.
-    var presentAsNotification: (_ requestId: String, _ request: [String: Any]) async -> Bool = { _, _ in true }
+    var presentAsNotification: @MainActor (_ requestId: String, _ request: [String: Any]) async -> Bool = { _, _ in true }
     /// Drops a question from the surfaces without an answer: its caller gave up on it. The driver
     /// clears its drawers and notification here.
     var withdraw: (_ requestId: String) -> Void = { _ in }
