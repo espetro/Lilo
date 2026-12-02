@@ -82,7 +82,11 @@ public actor PluginRegistry {
             let children = (try? FileManager.default.contentsOfDirectory(
                 at: root.url, includingPropertiesForKeys: [.isDirectoryKey], options: [.skipsHiddenFiles]
             )) ?? []
-            for folder in children.sorted(by: { $0.lastPathComponent < $1.lastPathComponent }) {
+            for child in children.sorted(by: { $0.lastPathComponent < $1.lastPathComponent }) {
+                // Load Unpacked links the author's folder into the user root: follow that link, while
+                // the scan still treats a broken one as absent.
+                let values = try? child.resourceValues(forKeys: [.isDirectoryKey, .isSymbolicLinkKey])
+                let folder = values?.isSymbolicLink == true ? child.resolvingSymlinksInPath() : child
                 guard (try? folder.resourceValues(forKeys: [.isDirectoryKey]))?.isDirectory == true else { continue }
                 let manifestFile = folder.appendingPathComponent(PluginManifest.fileName)
                 guard let manifestAttrs = try? manifestFile.resourceValues(forKeys: [.contentModificationDateKey, .fileSizeKey]),
