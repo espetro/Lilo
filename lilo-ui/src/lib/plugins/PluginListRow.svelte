@@ -39,6 +39,7 @@
   </button>
 
   {#if plugin.running}<UiBadge tone="success">{t("plugins.running")}</UiBadge>{/if}
+  {#if !plugin.bundled}<UiBadge tone="accent">{t("plugins.developer")}</UiBadge>{/if}
 
   <PluginSwitch {plugin} {onenable} />
 </div>

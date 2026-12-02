@@ -146,6 +146,6 @@ enum AgentConsentRules {
 
     /// `needs_user` for a question nothing on screen could show.
     static var unavailableConsentError: AgentToolError {
-        AgentToolError("Lilo has no window to ask the user in: ask them to open one, then call again", code: "needs_user", consent: .unavailable)
+        AgentToolError("Lilo has no window to ask the user in and its notifications are off: ask them to open a Lilo window, then call again", code: "needs_user", consent: .unavailable)
     }
 }

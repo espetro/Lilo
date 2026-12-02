@@ -28,6 +28,9 @@ final class LittlePanel: NSPanel {
 
     override var canBecomeKey: Bool { true }
 
+    /// File > Close Tab in this window: the panel itself is what closes, never a tab of the window behind it.
+    @objc func closeCurrentTab(_ sender: Any?) { performClose(sender) }
+
     // Before the page: Escape in a focused page closes the window, as in Peek, unless it ends a text composition.
     override func sendEvent(_ event: NSEvent) {
         if event.type == .keyDown, event.keyCode == 53,

@@ -5,9 +5,17 @@ import { on, postMessage } from "../lib/bridge";
 import type { BridgePluginSettingValue } from "../lib/bridge/protocol";
 import { coercePluginRow, type PluginRow } from "../lib/plugins/pluginModel";
 
+export interface PluginInstallError {
+	code?: string;
+	detail?: string;
+}
+
 // Raw: every `pluginsChanged` (a plugin starting or stopping) replaces the list, so deep proxies would be rebuilt for nothing.
 let _plugins = $state.raw<PluginRow[]>([]);
 let _loaded = $state(false);
+let _installingURL = $state(false);
+let _installError = $state.raw<PluginInstallError | null>(null);
+let _installSucceeded = $state(0);
 
 // An enable or disable is pending until the host's next `pluginsChanged` confirms it, so the switch never shows
 // a state the host has not reached; if none arrives the wait ends, and the switch falls back to what the host last said.
@@ -27,6 +35,19 @@ on("pluginsChanged", (data) => {
 	_loaded = true;
 	for (const [id, { enabled }] of Object.entries(_pending)) {
 		if (getPlugin(id)?.enabled !== !enabled) settle(id);
+	}
+});
+
+on("pluginInstallFinished", (data) => {
+	if (data.action === "url") _installingURL = false;
+	if (data.ok === true) {
+		_installError = null;
+		_installSucceeded += 1;
+	} else if (data.code !== "cancelled") {
+		_installError = {
+			...(typeof data.code === "string" ? { code: data.code } : {}),
+			...(typeof data.detail === "string" && data.detail ? { detail: data.detail } : {}),
+		};
 	}
 });
 
@@ -53,3 +74,25 @@ export const revokePluginCapability = (id: string, capability: string): void =>
 	postMessage("revokePluginCapability", { id, capability });
 export const showPluginInFinder = (id: string): void => postMessage("showPluginInFinder", { id });
 export const stopPlugin = (id: string): void => postMessage("stopPlugin", { id });
+export const reloadPlugin = (id: string): void => postMessage("reloadPlugin", { id });
+
+/** The picker itself is native and cancellable, so loading an unpacked plugin has no web-side pending state. */
+export function loadUnpackedPlugin(): void {
+	_installError = null;
+	postMessage("loadUnpackedPlugin");
+}
+
+export function installPluginFromURL(url: string, sha256: string): void {
+	if (_installingURL) return;
+	_installingURL = true;
+	_installError = null;
+	postMessage("installPluginFromURL", { url: url.trim(), ...(sha256.trim() ? { sha256: sha256.trim() } : {}) });
+}
+
+export const isPluginInstallingURL = (): boolean => _installingURL;
+export const getPluginInstallError = (): PluginInstallError | null => _installError;
+/** Increments on each successful install: the URL sheet closes itself when it changes. */
+export const getPluginInstallSucceeded = (): number => _installSucceeded;
+export const clearPluginInstallError = (): void => {
+	_installError = null;
+};

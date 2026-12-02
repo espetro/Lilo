@@ -1313,7 +1313,7 @@
     "process": "プロセス",
     "stop": "プロセスを停止",
     "grantTitle": "{name} を有効にしますか?",
-    "grantMessage": "{name} は次の権限を求めています。各権限は、あとでプラグインの設定から取り消せます。",
+    "grantMessage": "{name}は有効にすると実行されます。続ける前に確認してください。権限はプラグイン設定で後から取り消せます。",
     "grantEnable": "有効にする",
     "capabilities": {
       "schedule": "スケジュールで実行",
@@ -1324,6 +1324,24 @@
       "settingsStore": "自分の設定を保存",
       "uiSurface": "専用のパネルを表示",
       "filesPluginDir": "専用のフォルダを使う"
+    },
+    "loadUnpacked": "展開済みプラグインを読み込む…",
+    "installURL": "URLからインストール…",
+    "installURLMessage": "git URLまたはtarアーカイブからプラグインをインストールします。確認して有効にするまで無効のままです。",
+    "installURLPlaceholder": "https://example.com/plugin.git",
+    "checksumLabel": "SHA-256チェックサム（任意）",
+    "developer": "開発用",
+    "grantSettings": "要求される設定",
+    "secret": "シークレット",
+    "entryKinds": {
+      "script": "スクリプト、あなたとして実行",
+      "binary": "バイナリ、あなたとして実行"
+    },
+    "errors": {
+      "invalidURL": "HTTPSのgitまたはtarball URLを入力してください。",
+      "alreadyInstalled": "このプラグインはすでにインストールされています。",
+      "checksumMismatch": "チェックサムがアーカイブと一致しません。",
+      "invalidPlugin": "有効なLiloプラグインではありません。"
     }
   },
   "commandBar": {
@@ -2179,14 +2197,6 @@
     "Command failed": "コマンドが失敗しました",
     "Command finished": "コマンドが完了しました",
     "Waiting for your answer": "回答を待っています",
-    "Open Lilo to answer.": "Lilo を開いて回答してください。",
-    "%@ wants to control Lilo": "%@ が Lilo の操作を求めています",
-    "%@ wants to use the profile %@": "%@ がプロファイル「%@」の使用を求めています",
-    "%@ wants to click \"%@\" in %@ (%@).": "%@ が%@（%@）で「%@」をクリックしようとしています。",
-    "%@ wants to press Enter to submit \"%@\" in %@ (%@).": "%@ が%@（%@）で Enter を押して「%@」を送信しようとしています。",
-    "%@ wants to upload %@ to %@.": "%@ が%@を%@にアップロードしようとしています。",
-    "%@ wants to send \"%@\" from %@ (%@), with your cookies.": "%@ が%@（%@）から、あなたの Cookie を使って「%@」を送信しようとしています。",
-    "%@ wants to run the tool \"%@\".": "%@ がツール「%@」を実行しようとしています。",
     "Reply": "回答",
     "Send": "送信",
     "%@ failed with exit code %d after %@.": "%@ が失敗しました（終了コード %d、経過時間 %@）。",

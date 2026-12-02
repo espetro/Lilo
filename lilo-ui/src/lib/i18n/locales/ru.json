@@ -1313,7 +1313,7 @@
     "process": "Процесс",
     "stop": "Остановить процесс",
     "grantTitle": "Включить «{name}»?",
-    "grantMessage": "«{name}» запрашивает эти разрешения. Каждое из них можно потом отозвать в настройках плагина.",
+    "grantMessage": "{name} запустится после включения. Проверьте его перед продолжением; разрешения можно отозвать позже в настройках плагина.",
     "grantEnable": "Включить",
     "capabilities": {
       "schedule": "Запускаться по расписанию",
@@ -1324,6 +1324,24 @@
       "settingsStore": "Хранить свои настройки",
       "uiSurface": "Показывать свою панель",
       "filesPluginDir": "Использовать свою папку"
+    },
+    "loadUnpacked": "Загрузить распакованный плагин…",
+    "installURL": "Установить по URL…",
+    "installURLMessage": "Установите плагин из URL git или tar-архива. Он останется отключённым, пока вы не проверите и не включите его.",
+    "installURLPlaceholder": "https://example.com/plugin.git",
+    "checksumLabel": "Контрольная сумма SHA-256 (необязательно)",
+    "developer": "Для разработки",
+    "grantSettings": "Запрошенные настройки",
+    "secret": "секрет",
+    "entryKinds": {
+      "script": "Скрипт, запускается от вашего имени",
+      "binary": "Бинарный файл, запускается от вашего имени"
+    },
+    "errors": {
+      "invalidURL": "Введите HTTPS-URL git или tar-архива.",
+      "alreadyInstalled": "Этот плагин уже установлен.",
+      "checksumMismatch": "Контрольная сумма не совпадает с архивом.",
+      "invalidPlugin": "Это недопустимый плагин Lilo."
     }
   },
   "commandBar": {
@@ -2185,14 +2203,6 @@
     "Command failed": "Команда завершилась с ошибкой",
     "Command finished": "Команда завершена",
     "Waiting for your answer": "Ожидает вашего ответа",
-    "Open Lilo to answer.": "Откройте Lilo, чтобы ответить.",
-    "%@ wants to control Lilo": "%@ запрашивает управление Lilo",
-    "%@ wants to use the profile %@": "%@ запрашивает профиль %@",
-    "%@ wants to click \"%@\" in %@ (%@).": "%@ хочет нажать «%@» во вкладке %@ (%@).",
-    "%@ wants to press Enter to submit \"%@\" in %@ (%@).": "%@ хочет нажать Enter для отправки «%@» во вкладке %@ (%@).",
-    "%@ wants to upload %@ to %@.": "%@ хочет загрузить %@ на %@.",
-    "%@ wants to send \"%@\" from %@ (%@), with your cookies.": "%@ хочет отправить «%@» из %@ (%@) с вашими cookie.",
-    "%@ wants to run the tool \"%@\".": "%@ хочет запустить инструмент «%@».",
     "Reply": "Ответить",
     "Send": "Отправить",
     "%@ failed with exit code %d after %@.": "%@: ошибка с кодом %d через %@.",

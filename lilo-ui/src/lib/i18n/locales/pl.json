@@ -1313,7 +1313,7 @@
     "process": "Proces",
     "stop": "Zatrzymaj proces",
     "grantTitle": "Włączyć wtyczkę {name}?",
-    "grantMessage": "Wtyczka {name} prosi o te uprawnienia. Każde z nich możesz później cofnąć w ustawieniach wtyczki.",
+    "grantMessage": "{name} uruchomi się po włączeniu. Przejrzyj ją przed kontynuowaniem; uprawnienia możesz później cofnąć w ustawieniach wtyczki.",
     "grantEnable": "Włącz",
     "capabilities": {
       "schedule": "Uruchamianie według harmonogramu",
@@ -1324,6 +1324,24 @@
       "settingsStore": "Zapis własnych ustawień",
       "uiSurface": "Pokazywanie własnego panelu",
       "filesPluginDir": "Używanie własnego folderu"
+    },
+    "loadUnpacked": "Wczytaj rozpakowaną wtyczkę…",
+    "installURL": "Zainstaluj z adresu URL…",
+    "installURLMessage": "Zainstaluj wtyczkę z adresu URL repozytorium git lub archiwum tar. Pozostanie wyłączona, dopóki jej nie przejrzysz i nie włączysz.",
+    "installURLPlaceholder": "https://example.com/plugin.git",
+    "checksumLabel": "Suma kontrolna SHA-256 (opcjonalnie)",
+    "developer": "Deweloperska",
+    "grantSettings": "Żądane ustawienia",
+    "secret": "tajne",
+    "entryKinds": {
+      "script": "Skrypt, uruchamiany jako ty",
+      "binary": "Plik binarny, uruchamiany jako ty"
+    },
+    "errors": {
+      "invalidURL": "Podaj adres HTTPS repozytorium git lub archiwum tar.",
+      "alreadyInstalled": "Ta wtyczka jest już zainstalowana.",
+      "checksumMismatch": "Suma kontrolna nie zgadza się z archiwum.",
+      "invalidPlugin": "To nie jest prawidłowa wtyczka Lilo."
     }
   },
   "commandBar": {
@@ -2185,14 +2203,6 @@
     "Command failed": "Polecenie nie powiodło się",
     "Command finished": "Polecenie zakończone",
     "Waiting for your answer": "Czeka na Twoją odpowiedź",
-    "Open Lilo to answer.": "Otwórz Lilo, aby odpowiedzieć.",
-    "%@ wants to control Lilo": "%@ chce sterować Lilo",
-    "%@ wants to use the profile %@": "%@ chce używać profilu %@",
-    "%@ wants to click \"%@\" in %@ (%@).": "%@ chce kliknąć „%@” w %@ (%@).",
-    "%@ wants to press Enter to submit \"%@\" in %@ (%@).": "%@ chce nacisnąć Enter, aby przesłać „%@” w %@ (%@).",
-    "%@ wants to upload %@ to %@.": "%@ chce przesłać %@ do %@.",
-    "%@ wants to send \"%@\" from %@ (%@), with your cookies.": "%@ chce wysłać „%@” z %@ (%@) z użyciem Twoich plików cookie.",
-    "%@ wants to run the tool \"%@\".": "%@ chce uruchomić narzędzie „%@”.",
     "Reply": "Odpowiedz",
     "Send": "Wyślij",
     "%@ failed with exit code %d after %@.": "%@ nie powiodło się (kod %d) po %@.",

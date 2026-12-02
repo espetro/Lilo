@@ -1313,7 +1313,7 @@
     "process": "프로세스",
     "stop": "프로세스 중지",
     "grantTitle": "{name}을(를) 켤까요?",
-    "grantMessage": "{name}이(가) 다음 권한을 요청합니다. 각 권한은 나중에 플러그인 설정에서 철회할 수 있습니다.",
+    "grantMessage": "{name}은(는) 활성화하면 실행됩니다. 계속하기 전에 검토하세요. 권한은 나중에 플러그인 설정에서 취소할 수 있습니다.",
     "grantEnable": "켜기",
     "capabilities": {
       "schedule": "일정에 따라 실행",
@@ -1324,6 +1324,24 @@
       "settingsStore": "자체 설정 저장",
       "uiSurface": "자체 패널 표시",
       "filesPluginDir": "자체 폴더 사용"
+    },
+    "loadUnpacked": "압축 해제된 플러그인 로드…",
+    "installURL": "URL에서 설치…",
+    "installURLMessage": "git URL 또는 tar 아카이브에서 플러그인을 설치합니다. 검토하고 활성화하기 전까지 비활성 상태로 유지됩니다.",
+    "installURLPlaceholder": "https://example.com/plugin.git",
+    "checksumLabel": "SHA-256 체크섬(선택 사항)",
+    "developer": "개발용",
+    "grantSettings": "요청한 설정",
+    "secret": "비밀 값",
+    "entryKinds": {
+      "script": "스크립트, 사용자 권한으로 실행",
+      "binary": "바이너리, 사용자 권한으로 실행"
+    },
+    "errors": {
+      "invalidURL": "HTTPS git 또는 tarball URL을 입력하세요.",
+      "alreadyInstalled": "이 플러그인은 이미 설치되어 있습니다.",
+      "checksumMismatch": "체크섬이 아카이브와 일치하지 않습니다.",
+      "invalidPlugin": "유효한 Lilo 플러그인이 아닙니다."
     }
   },
   "commandBar": {
@@ -2179,14 +2197,6 @@
     "Command failed": "명령 실패",
     "Command finished": "명령 완료",
     "Waiting for your answer": "응답 대기 중",
-    "Open Lilo to answer.": "Lilo를 열어 답변해 주세요.",
-    "%@ wants to control Lilo": "%@이(가) Lilo를 제어하려고 합니다",
-    "%@ wants to use the profile %@": "%@이(가) %@ 프로필을 사용하려고 합니다",
-    "%@ wants to click \"%@\" in %@ (%@).": "%@이(가) %@(%@)에서 ‘%@’ 항목을 클릭하려고 합니다.",
-    "%@ wants to press Enter to submit \"%@\" in %@ (%@).": "%@이(가) %@(%@)에서 Enter를 눌러 ‘%@’ 항목을 제출하려고 합니다.",
-    "%@ wants to upload %@ to %@.": "%@이(가) %@ 항목을 %@에 업로드하려고 합니다.",
-    "%@ wants to send \"%@\" from %@ (%@), with your cookies.": "%@이(가) %@(%@)에서 사용자의 쿠키로 ‘%@’ 항목을 전송하려고 합니다.",
-    "%@ wants to run the tool \"%@\".": "%@이(가) 도구 '%@'을(를) 실행하려고 합니다.",
     "Reply": "응답",
     "Send": "전송",
     "%@ failed with exit code %d after %@.": "%@ 명령이 종료 코드 %d로 %@ 후 실패했습니다.",
