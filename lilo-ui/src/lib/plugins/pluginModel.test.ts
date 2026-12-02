@@ -20,6 +20,14 @@ test("a row with no id is dropped, and a missing title shows the id", () => {
 	assert.equal(row({ title: "" }).title, "com.example.checks");
 });
 
+test("cost metadata is coerced to nonnegative numbers", () => {
+	const plugin = row({ toolSchemaBytes: 812, firstFrameBytes: 144, lastUsedAt: 1_764_700_000 });
+	assert.equal(plugin.toolSchemaBytes, 812);
+	assert.equal(plugin.firstFrameBytes, 144);
+	assert.equal(plugin.lastUsedAt, 1_764_700_000);
+	assert.equal(row({ toolSchemaBytes: -1 }).toolSchemaBytes, 0);
+	assert.equal(row().lastUsedAt, 0);
+});
 
 test("skill metadata is coerced to safe string lists", () => {
 	const plugin = row({ skills: ["lilo-checks", 3] as unknown as string[], skillConflicts: ["lilo-checks--checks", false] as unknown as string[] });

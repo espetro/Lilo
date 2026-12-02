@@ -478,6 +478,36 @@ final class PluginHostTests: XCTestCase {
         XCTAssertEqual(row["grantedCapabilities"] as? [String], ["hooks:session", "memory:transcript"])
     }
 
+    func testRowsReportMeasuredCostAndLastUse() async throws {
+        let folder = userRoot.appendingPathComponent("stub")
+        try StubPlugin.write(at: folder, manifest: [
+            "contributes": [
+                "tools": [[
+                    "name": "stub_ping", "description": "Stub tool",
+                    "inputSchema": ["type": "object"], "consent": "read"
+                ]],
+                "panels": ["tasks": ["title": "Tasks"]]
+            ]
+        ])
+        let panel = folder.appendingPathComponent("panels/tasks.json")
+        try FileManager.default.createDirectory(at: panel.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try #"{"type":"text","text":"Open tasks"}"#.write(to: panel, atomically: true, encoding: .utf8)
+        let (host, store, _) = try makeHost()
+        await host.refresh()
+
+        let rows = await host.pluginRows()
+        let row = try XCTUnwrap(rows.first)
+        XCTAssertGreaterThan(row["toolSchemaBytes"] as? Int ?? 0, 100)
+        XCTAssertGreaterThan(row["firstFrameBytes"] as? Int ?? 0, 20)
+        XCTAssertEqual(row["lastUsedAt"] as? TimeInterval ?? 0, 0)
+
+        host.noteUsed("app.lilo.test.stub")
+        let usedRows = await host.pluginRows()
+        let lastUsed = try XCTUnwrap(usedRows.first?["lastUsedAt"] as? TimeInterval)
+        XCTAssertGreaterThan(lastUsed, 0)
+        XCTAssertEqual(store.pluginUseDates["app.lilo.test.stub"], lastUsed)
+    }
+
     // MARK: - hooks:session
 
     private func writeHookStub(id: String, folderName: String, capabilities: [String]) throws -> URL {
