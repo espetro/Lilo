@@ -85,3 +85,36 @@ T3 first (bug, small, diagnosable), then T2 (audit + guard), then T1 and T4 (sur
 independent). Every user-visible change gets a release note via `make change`; locale keys go in
 all catalogs. Verification: `make validate-scope` per slice; Swift tests that focus windows stay
 to CI (`make ci-swift`).
+
+## T3 root cause, measured (2026-12-02)
+
+The host did not stop on the window close; it stopped on a quit. The system log at 15:17:24 reads
+`Quit requested by an Apple Event from an unknown process; agent tool computer ran 0 s before`: an
+agent's `computer` tool sent Lilo a Quit AppleEvent while it worked. `windowShouldClose` is not on
+that path; a Quit AppleEvent goes straight to `applicationShouldTerminate`
+([AppDelegate.swift:299](../../Lilo/App/AppDelegate.swift)), which never reads
+`agentControlEnabled` or `agentBackgroundHost`, so the host died with the app. The exit itself
+tripped the known macOS 26 os_log post-fork crash (EXC_GUARD in IconServices via AppKit): noise on
+top, not the cause.
+
+The fix guards termination: with the background host on, a quit that is not the user's (Cmd-Q key
+or a menu or Dock click) and not system-initiated (logout, restart, shutdown) cancels the
+termination and conceals the windows instead. `QuitSource` already classifies quit sources, so
+the user-versus-programmatic distinction reuses it.
+
+## Upstream pull requests
+
+Added to the [upstream series](upstream-series.md) as agent-host entries, each reviewable alone:
+
+1. `agent-host-quit-guard`: fix(agents): a programmatic quit no longer stops the background agent
+   host. The termination guard, its classification helper and the tests. T3. Not visible; no
+   captures. Depends on none.
+2. `agent-wipe-triggers`: fix(agents): a window close or quit never wipes the agents' profile. The
+   trigger audit and its guard. T2. Not visible; no captures. Depends on none.
+3. `agent-profile-setting`: feat(settings): choose the profile agents work in. The picker, the
+   write-back and the copy. T1. Visible; captures wanted. Depends on none.
+4. `agent-parked-tabs`: feat(agents): list background agent tabs in the sidebar. The payload, the
+   group and the close action. T4. Visible; captures wanted. Depends on `agent-profile-setting`
+   only where the locale catalogs meet; rebase whichever lands second.
+5. `agent-host-plan`: docs(agents): the agent host plan with the measured root cause. This file.
+   Depends on the four above, as it references their behavior.
