@@ -1308,6 +1308,7 @@
     "notGranted": "허용되지 않음",
     "revoke": "철회",
     "revokeLabel": "{name}의 {capability} 철회",
+    "grantLabel": "{name}에 {capability} 허용",
     "settings": "설정",
     "folder": "플러그인 폴더",
     "process": "프로세스",

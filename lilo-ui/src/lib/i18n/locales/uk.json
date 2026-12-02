@@ -1308,6 +1308,7 @@
     "notGranted": "Не дозволено",
     "revoke": "Відкликати",
     "revokeLabel": "Відкликати «{capability}» у «{name}»",
+    "grantLabel": "Дозволити «{capability}» для «{name}»",
     "settings": "Налаштування",
     "folder": "Тека плагіна",
     "process": "Процес",

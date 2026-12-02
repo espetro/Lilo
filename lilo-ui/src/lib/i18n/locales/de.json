@@ -1308,6 +1308,7 @@
     "notGranted": "Nicht erlaubt",
     "revoke": "Widerrufen",
     "revokeLabel": "{capability} für {name} widerrufen",
+    "grantLabel": "{capability} für {name} erlauben",
     "settings": "Einstellungen",
     "folder": "Plugin-Ordner",
     "process": "Prozess",

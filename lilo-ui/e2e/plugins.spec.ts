@@ -114,16 +114,33 @@ test("a permission is revoked on its own, and enabling again asks for that one o
 	await openPlugins(page);
 	await row(page, "Automations").locator(".row-main").click();
 
-	await page.getByRole("button", { name: "Revoke Read your tabs from Automations" }).click();
-	expect(await commands(page, "revokePluginCapability")).toEqual([{ id: "com.example.automations", capability: "tabs:read" }]);
-	await expect(page.getByRole("button", { name: /^Revoke Read your tabs/ })).toHaveCount(0);
+	const tabsRow = page.locator(".ui-list-row").filter({ hasText: "Read your tabs" });
+	await tabsRow.getByRole("checkbox").uncheck();
+	expect(await commands(page, "revokePluginCapability")).toEqual([
+		{ id: "com.example.automations", capability: "tabs:read", granted: false },
+	]);
 	await expect(page.locator(".ui-list-row").filter({ hasText: "Read your tabs" })).toContainText("Not allowed");
-	await expect(page.getByRole("button", { name: /^Revoke Run on a schedule/ })).toBeVisible();
+	await expect(page.getByRole("checkbox", { name: "Allow Run on a schedule for Automations" })).toBeChecked();
 
-	await flip(page, "Enable Automations");
-	await flip(page, "Enable Automations");
-	const sheet = page.getByRole("dialog", { name: "Enable Automations?" });
-	await expect(sheet.locator(".grant-permissions li")).toHaveText(["Read your tabs"]);
+	// The switch is two-way: the user can allow the capability again without re-enabling.
+	await tabsRow.getByRole("checkbox").check();
+	expect(await commands(page, "revokePluginCapability")).toContainEqual({
+		id: "com.example.automations",
+		capability: "tabs:read",
+		granted: true,
+	});
+	await expect(page.locator(".ui-list-row").filter({ hasText: "Read your tabs" })).not.toContainText("Not allowed");
+});
+
+test("a revoked permission can be granted back through its switch alone", async ({ page }) => {
+	await openPlugins(page);
+	await row(page, "Automations").locator(".row-main").click();
+	const tabsRow = page.locator(".ui-list-row").filter({ hasText: "Read your tabs" });
+
+	await tabsRow.getByRole("checkbox").uncheck();
+	await expect(page.locator(".ui-list-row").filter({ hasText: "Read your tabs" })).toContainText("Not allowed");
+	await tabsRow.getByRole("checkbox").check();
+	await expect(page.locator(".ui-list-row").filter({ hasText: "Read your tabs" })).not.toContainText("Not allowed");
 });
 
 test("the detail shows measured context cost and when the plugin last ran a tool", async ({ page }) => {

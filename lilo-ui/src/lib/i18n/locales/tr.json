@@ -1308,6 +1308,7 @@
     "notGranted": "İzin verilmedi",
     "revoke": "Geri al",
     "revokeLabel": "{name} için {capability} iznini geri al",
+    "grantLabel": "{name} için {capability} iznini ver",
     "settings": "Ayarlar",
     "folder": "Eklenti klasörü",
     "process": "İşlem",

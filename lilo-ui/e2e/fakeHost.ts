@@ -314,7 +314,11 @@ export async function installFakeHost(
 			} else if (plugin && action === "setPluginSetting") {
 				plugin.settingValues[payload.name as string] = payload.value as string | number | boolean;
 			} else if (plugin && action === "revokePluginCapability") {
-				plugin.grantedCapabilities = plugin.grantedCapabilities.filter((capability) => capability !== payload.capability);
+				const capability = payload.capability as string;
+				const granted = payload.granted === true;
+				plugin.grantedCapabilities = granted
+					? [...new Set([...plugin.grantedCapabilities, capability])]
+					: plugin.grantedCapabilities.filter((candidate) => candidate !== capability);
 			} else if (plugin && action === "stopPlugin") {
 				plugin.running = false;
 			}

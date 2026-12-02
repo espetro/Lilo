@@ -70,8 +70,9 @@ export function setPluginSetting(id: string, name: string, value: BridgePluginSe
 	postMessage("setPluginSetting", { id, name, value });
 }
 
-export const revokePluginCapability = (id: string, capability: string): void =>
-	postMessage("revokePluginCapability", { id, capability });
+/** The permission switch: off revokes the capability, on allows it again. */
+export const setPluginCapability = (id: string, capability: string, granted: boolean): void =>
+	postMessage("revokePluginCapability", { id, capability, granted });
 export const showPluginInFinder = (id: string): void => postMessage("showPluginInFinder", { id });
 export const stopPlugin = (id: string): void => postMessage("stopPlugin", { id });
 export const reloadPlugin = (id: string): void => postMessage("reloadPlugin", { id });

@@ -174,7 +174,7 @@ final class PluginHostTests: XCTestCase {
         XCTAssertEqual(store.enabledPluginIDs, ["app.lilo.test.stub"])
 
         // Revoking persists the smaller grant set; the declared capabilities stay listed.
-        host.revokeCapability("tabs:read", for: "app.lilo.test.stub")
+        host.setCapability("tabs:read", granted: false, for: "app.lilo.test.stub")
         XCTAssertEqual(store.pluginCapabilityGrants["app.lilo.test.stub"], ["settings:store"])
         let rows = await host.pluginRows()
         let stub = try XCTUnwrap(rows.first)
@@ -288,8 +288,8 @@ final class PluginHostTests: XCTestCase {
         XCTAssertEqual(open, .failure(PluginRequestError(code: -32002, message: "No window can open the tab")))
 
         // A revoke applies to the api already handed to a running session.
-        host.revokeCapability("tabs:read", for: "app.lilo.test.stub")
-        host.revokeCapability("files:plugin-dir", for: "app.lilo.test.stub")
+        host.setCapability("tabs:read", granted: false, for: "app.lilo.test.stub")
+        host.setCapability("files:plugin-dir", granted: false, for: "app.lilo.test.stub")
         let revokedTabs = await api.handle("tabs.list", params: .null)
         XCTAssertEqual(revokedTabs, .failure(.capabilityNotGranted))
         let revokedFiles = await api.handle("files.read", params: .object(["path": .string("state.json")]))
@@ -402,7 +402,7 @@ final class PluginHostTests: XCTestCase {
         XCTAssertEqual(cancel, .success(.null))
         XCTAssertEqual(scheduler.cancelled, ["job"])
 
-        host.revokeCapability("schedule", for: "app.lilo.test.stub")
+        host.setCapability("schedule", granted: false, for: "app.lilo.test.stub")
         let denied = await api.handle("schedule.set", params: .object(["id": .string("x"), "delay": .number(1)]))
         XCTAssertEqual(denied, .failure(.capabilityNotGranted))
         XCTAssertNil(scheduler.delays["x"])
@@ -418,7 +418,7 @@ final class PluginHostTests: XCTestCase {
         let unknown = await api.handle("tabs.close", params: .object([:]))
         XCTAssertEqual(unknown, .failure(.methodNotFound))
 
-        host.revokeCapability("tabs:open", for: "app.lilo.test.stub")
+        host.setCapability("tabs:open", granted: false, for: "app.lilo.test.stub")
         let denied = await api.handle("tabs.open", params: .object(["url": .string("https://example.com")]))
         XCTAssertEqual(denied, .failure(.capabilityNotGranted))
     }

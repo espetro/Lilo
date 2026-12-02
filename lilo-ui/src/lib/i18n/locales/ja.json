@@ -1308,6 +1308,7 @@
     "notGranted": "許可されていません",
     "revoke": "取り消す",
     "revokeLabel": "{name} の「{capability}」を取り消す",
+    "grantLabel": "{name} に「{capability}」を許可",
     "settings": "設定",
     "folder": "プラグインのフォルダ",
     "process": "プロセス",

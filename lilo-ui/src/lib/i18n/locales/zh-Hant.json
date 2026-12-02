@@ -1308,6 +1308,7 @@
     "notGranted": "未允許",
     "revoke": "撤銷",
     "revokeLabel": "撤銷 {name} 的「{capability}」權限",
+    "grantLabel": "允許 {name} 的「{capability}」權限",
     "settings": "設定",
     "folder": "外掛程式資料夾",
     "process": "行程",

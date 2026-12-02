@@ -895,7 +895,7 @@ export interface BridgeCommandPayloadMap {
 	pluginPanelAction: { pluginID: string; panelID: string; action: string; values: Record<string, string> };
 	setPluginEnabled: { id: string; enabled: boolean };
 	setPluginSetting: { id: string; name: string; value: BridgePluginSettingValue };
-	revokePluginCapability: { id: string; capability: string };
+	revokePluginCapability: { id: string; capability: string; granted: boolean };
 	showPluginInFinder: { id: string };
 	stopPlugin: { id: string };
 	loadUnpackedPlugin: EmptyPayload;

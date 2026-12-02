@@ -1308,6 +1308,7 @@
     "notGranted": "Niet toegestaan",
     "revoke": "Intrekken",
     "revokeLabel": "{capability} van {name} intrekken",
+    "grantLabel": "{capability} voor {name} toestaan",
     "settings": "Instellingen",
     "folder": "Pluginmap",
     "process": "Proces",

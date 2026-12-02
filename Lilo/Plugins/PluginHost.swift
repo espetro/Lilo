@@ -244,12 +244,20 @@ final class PluginHost {
         storeSettingValue(value, named: name, for: id)
     }
 
-    func revokeCapability(_ capability: String, for id: String) {
+    /// Grants or takes back one capability. Revoking is reversible: the user can allow it again
+    /// later, and a grant never widens beyond the manifest's declared capabilities.
+    func setCapability(_ capability: String, granted: Bool, for id: String) {
         guard let store = settingsStore, let record = record(id: id),
               let manifest = record.manifest else { return }
-        let remaining = grantedCapabilities(for: record).filter { $0.rawValue != capability }
+        let declared = manifest.capabilities.map(\.rawValue)
+        guard declared.contains(capability) else { return }
+        var current = Set(grantedCapabilities(for: record).map(\.rawValue))
+        if granted { current.insert(capability) } else { current.remove(capability) }
         var grants = store.pluginCapabilityGrants
-        grants[id] = remaining.count == manifest.capabilities.count ? nil : remaining.map(\.rawValue)
+        // The baseline a plugin gets without a review of its own: what grantedCapabilities hands
+        // out when nothing is stored. A set equal to it needs no stored review at all.
+        let baseline = Set(record.bundled ? declared.filter { $0 != PluginCapability.memoryTranscript.rawValue } : declared)
+        grants[id] = current == baseline ? nil : current.sorted()
         store.pluginCapabilityGrants = grants
         Task { await armScheduledPlugins() }
     }

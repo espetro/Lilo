@@ -104,14 +104,16 @@ test("settings, revocation, Finder and Stop go to the host under the contract's 
 	store.setPluginSetting("a", "interval", "1h");
 	store.setPluginSetting("a", "retries", 3);
 	store.setPluginSetting("a", "notify", true);
-	store.revokePluginCapability("a", "tabs:read");
+	store.setPluginCapability("a", "tabs:read", false);
+	store.setPluginCapability("a", "schedule", true);
 	store.showPluginInFinder("a");
 	store.stopPlugin("a");
 	assert.deepEqual(posted, [
 		{ action: "setPluginSetting", payload: { id: "a", name: "interval", value: "1h" } },
 		{ action: "setPluginSetting", payload: { id: "a", name: "retries", value: 3 } },
 		{ action: "setPluginSetting", payload: { id: "a", name: "notify", value: true } },
-		{ action: "revokePluginCapability", payload: { id: "a", capability: "tabs:read" } },
+		{ action: "revokePluginCapability", payload: { id: "a", capability: "tabs:read", granted: false } },
+		{ action: "revokePluginCapability", payload: { id: "a", capability: "schedule", granted: true } },
 		{ action: "showPluginInFinder", payload: { id: "a" } },
 		{ action: "stopPlugin", payload: { id: "a" } },
 	]);
@@ -150,7 +152,7 @@ test("a revocation shows once the host reports it: the capability stays asked fo
 	const { store } = await setup();
 	const granted = plugin("a", { enabled: true, capabilities: ["tabs:read", "schedule"], grantedCapabilities: ["tabs:read", "schedule"] });
 	receive({ event: "pluginsChanged", plugins: [granted] });
-	store.revokePluginCapability("a", "tabs:read");
+	store.setPluginCapability("a", "tabs:read", false);
 	assert.deepEqual(store.getPlugin("a").grantedCapabilities, ["tabs:read", "schedule"]);
 
 	receive({ event: "pluginsChanged", plugins: [{ ...granted, grantedCapabilities: ["schedule"] }] });

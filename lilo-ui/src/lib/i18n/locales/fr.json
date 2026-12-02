@@ -1308,6 +1308,7 @@
     "notGranted": "Non autorisé",
     "revoke": "Révoquer",
     "revokeLabel": "Révoquer {capability} pour {name}",
+    "grantLabel": "Autoriser {capability} pour {name}",
     "settings": "Réglages",
     "folder": "Dossier du plugin",
     "process": "Processus",

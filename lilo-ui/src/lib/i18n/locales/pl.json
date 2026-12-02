@@ -1308,6 +1308,7 @@
     "notGranted": "Niedozwolone",
     "revoke": "Cofnij",
     "revokeLabel": "Cofnij uprawnienie „{capability}” wtyczce {name}",
+    "grantLabel": "Zezwól na „{capability}” wtyczce {name}",
     "settings": "Ustawienia",
     "folder": "Folder wtyczki",
     "process": "Proces",

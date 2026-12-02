@@ -1308,6 +1308,7 @@
     "notGranted": "No permitido",
     "revoke": "Revocar",
     "revokeLabel": "Revocar {capability} a {name}",
+    "grantLabel": "Permitir {capability} para {name}",
     "settings": "Ajustes",
     "folder": "Carpeta del plugin",
     "process": "Proceso",

@@ -46,7 +46,9 @@ final class PluginsBridgeHandler: BridgeHandler {
 
         case "revokePluginCapability":
             if let id = message.string("id"), let capability = message.string("capability") {
-                host.revokeCapability(capability, for: id)
+                // The switch carries the state it wants: off revokes, on allows again.
+                let granted = message.bool("granted") ?? false
+                host.setCapability(capability, granted: granted, for: id)
                 publish()
             }
 

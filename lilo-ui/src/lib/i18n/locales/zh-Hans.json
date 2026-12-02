@@ -1308,6 +1308,7 @@
     "notGranted": "未允许",
     "revoke": "撤销",
     "revokeLabel": "撤销 {name} 的“{capability}”权限",
+    "grantLabel": "允许 {name} 的“{capability}”权限",
     "settings": "设置",
     "folder": "插件文件夹",
     "process": "进程",

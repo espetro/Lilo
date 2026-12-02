@@ -4,11 +4,12 @@
   import UiButton from "../../components/ui/UiButton.svelte";
   import UiInsetList from "../../components/ui/UiInsetList.svelte";
   import UiListRow from "../../components/ui/UiListRow.svelte";
+  import UiToggle from "../../components/ui/UiToggle.svelte";
   import { formatByteSize, formatTimestamp } from "../format";
   import { getFormatLocale, getLocale, t } from "../i18n/state.svelte";
   import {
     reloadPlugin,
-    revokePluginCapability,
+    setPluginCapability,
     setPluginSetting,
     showPluginInFinder,
     stopPlugin,
@@ -61,15 +62,11 @@
         {@const granted = plugin.grantedCapabilities.includes(capability)}
         <UiListRow title={capabilityLabel(capability)} description={granted ? undefined : t("plugins.notGranted")}>
           {#snippet action()}
-            {#if granted}
-              <UiButton
-                variant="ghost"
-                onclick={() => revokePluginCapability(plugin.id, capability)}
-              >
-                <span aria-hidden="true">{t("plugins.revoke")}</span>
-                <span class="visually-hidden">{t("plugins.revokeLabel", { capability: capabilityLabel(capability), name: plugin.title })}</span>
-              </UiButton>
-            {/if}
+            <UiToggle
+              checked={granted}
+              ariaLabel={t(granted ? "plugins.revokeLabel" : "plugins.grantLabel", { capability: capabilityLabel(capability), name: plugin.title })}
+              onchange={(checked) => setPluginCapability(plugin.id, capability, checked)}
+            />
           {/snippet}
         </UiListRow>
       {:else}
