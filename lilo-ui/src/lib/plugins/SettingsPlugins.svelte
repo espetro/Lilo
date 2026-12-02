@@ -136,7 +136,7 @@
         <h4>{t("plugins.grantSettings")}</h4>
         <ul class="grant-list">
           {#each granting.settings as spec (spec.name)}
-            <li>{spec.title}{#if spec.type === "password"} <span class="secret">({t("plugins.secret")})</span>{/if}</li>
+            <li>{spec.title}{#if spec.type === "password"}&nbsp;<span class="secret">({t("plugins.secret")})</span>{/if}</li>
           {/each}
         </ul>
       </div>
