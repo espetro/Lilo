@@ -5,7 +5,7 @@ import OSLog
 /// Sparkle cannot serve: it signs appcasts, and an ad-hoc signed app has no Sparkle key. The feed
 /// lists JSON releases; the checker compares the newest release's tag with the one this build
 /// installed itself from and reports a newer one for the chrome to show. It never downloads or
-/// replaces anything - the release page is the update path (docs/FORK-BETA.md).
+/// replaces anything - the release page is the update path (docs/FORK-RELEASES.md).
 @MainActor
 final class BetaUpdateChecker {
     static let installedTagKey = "installedBetaTag"
@@ -77,7 +77,7 @@ final class BetaUpdateChecker {
         do {
             let (data, response) = try await session.data(from: feedURL)
             guard let http = response as? HTTPURLResponse, http.statusCode == 200 else { return }
-            let newest = Self.newestTag(in: data).map { (tag: $0, url: Self.releaseURL(in: data, tag: $0)) }
+            let newest = Self.newestTag(in: data, like: installedTag).map { (tag: $0, url: Self.releaseURL(in: data, tag: $0)) }
             guard let newest else { return }
             if installedTag.isEmpty { installedTag = newest.tag }
             guard Self.isNewer(newest.tag, than: installedTag) else { available = nil; return }
@@ -87,12 +87,15 @@ final class BetaUpdateChecker {
         }
     }
 
-    /// The largest `beta-N` number in the feed's JSON array, so "newest" survives a re-numbering tag
-    /// or a release published out of order.
-    nonisolated static func newestTag(in data: Data) -> String? {
+    /// The largest tag of the installed build's scheme in the feed's JSON array, so "newest" survives a
+    /// re-numbering tag or a release published out of order. A beta build tracks `beta-N` tags, a dated
+    /// release `v<semver>-<date>-<iter>` ones: the two schemes never compare, so one never hides the other.
+    nonisolated static func newestTag(in data: Data, like installed: String = "") -> String? {
         guard let releases = try? JSONSerialization.jsonObject(with: data) as? [[String: Any]] else { return nil }
+        let dated = installed.hasPrefix("v")
         return releases
             .compactMap { $0["tag_name"] as? String }
+            .filter { $0.hasPrefix("v") == dated }
             .compactMap { tag -> (number: Int, tag: String)? in
                 guard let number = tagNumber(tag) else { return nil }
                 return (number, tag)
@@ -106,9 +109,23 @@ final class BetaUpdateChecker {
         return releases.first { $0["tag_name"] as? String == tag }.flatMap { $0["html_url"] as? String } ?? ""
     }
 
+    /// The comparable number of a tag: `beta-N` is N; a fork dated release `v0.21.0-2026.12.02-1` is
+    /// the date as YYYYMMDD times 100 plus the iteration, so a later build of the same day is newer.
+    /// The two schemes never compare: `newestTag` filters by the installed one.
     nonisolated static func tagNumber(_ tag: String) -> Int? {
-        guard tag.hasPrefix("beta-"), let number = Int(tag.dropFirst("beta-".count)) else { return nil }
-        return number
+        if tag.hasPrefix("beta-"), let number = Int(tag.dropFirst("beta-".count)) { return number }
+        guard tag.hasPrefix("v") else { return nil }
+        let parts = tag.split(separator: "-", omittingEmptySubsequences: false)
+        guard parts.count == 3, parts[0].count > 1 else { return nil }
+        let date = parts[1], iteration = parts[2]
+        let digits = date.filter(\.isNumber)
+        guard digits.count == 8, date.count == 10, date[date.index(date.startIndex, offsetBy: 4)] == "-",
+              date[date.index(date.startIndex, offsetBy: 7)] == "-", !iteration.isEmpty,
+              iteration.allSatisfy(\.isNumber), let iteration = Int(iteration), (0...99).contains(iteration),
+              let number = Int(digits) else { return nil }
+        let year = number / 10000, month = number / 100 % 100, day = number % 100
+        guard (2020...2099).contains(year), (1...12).contains(month), (1...31).contains(day) else { return nil }
+        return number * 100 + iteration
     }
 
     nonisolated static func isNewer(_ candidate: String, than installed: String) -> Bool {
