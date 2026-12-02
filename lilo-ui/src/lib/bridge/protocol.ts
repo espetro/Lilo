@@ -1541,6 +1541,12 @@ export interface BridgePluginRow {
 	skillConflicts: string[];
 	/** The plugin's own support folder. */
 	supportDir: string;
+	/** Serialized bytes of the tool definitions this plugin adds to agent context. */
+	toolSchemaBytes: number;
+	/** Serialized bytes of the declarative panel catalogs the first chrome frame carries. */
+	firstFrameBytes: number;
+	/** Unix seconds of the latest contributed-tool call, zero when never used. */
+	lastUsedAt: number;
 }
 
 export type BridgePluginPanelSlot = "address-left" | "address-right" | "sidebar-left" | "sidebar-right" | "footer";

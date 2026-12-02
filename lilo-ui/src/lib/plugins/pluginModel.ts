@@ -21,6 +21,7 @@ const CAPABILITY_LABEL_KEYS: Record<string, string> = {
 	"storage:kv": "plugins.capabilities.storageKV",
 	"hooks:session": "plugins.capabilities.hooksSession",
 	"memory:transcript": "plugins.capabilities.memoryTranscript",
+	"extensions:read": "plugins.capabilities.extensionsRead",
 };
 
 export const capabilityLabelKey = (capability: string): string | undefined => CAPABILITY_LABEL_KEYS[capability];
@@ -42,6 +43,7 @@ export const installErrorKey = (code: string | undefined): string => {
 };
 
 const text = (value: unknown): string => (typeof value === "string" ? value : "");
+const number = (value: unknown): number => (typeof value === "number" && Number.isFinite(value) && value > 0 ? value : 0);
 const textList = (value: unknown): string[] => (Array.isArray(value) ? value.filter((entry): entry is string => typeof entry === "string") : []);
 
 // Icons render as <img src>: only data:image/ URLs from the host are trusted, like the extensions' icons.
@@ -89,6 +91,9 @@ export function coercePluginRow(raw: Partial<PluginRow> | null | undefined): Plu
 		skills: textList(raw?.skills),
 		skillConflicts: textList(raw?.skillConflicts),
 		supportDir: text(raw?.supportDir),
+		toolSchemaBytes: number(raw?.toolSchemaBytes),
+		firstFrameBytes: number(raw?.firstFrameBytes),
+		lastUsedAt: number(raw?.lastUsedAt),
 	};
 }
 

@@ -4,7 +4,8 @@
   import UiButton from "../../components/ui/UiButton.svelte";
   import UiInsetList from "../../components/ui/UiInsetList.svelte";
   import UiListRow from "../../components/ui/UiListRow.svelte";
-  import { t } from "../i18n/state.svelte";
+  import { formatByteSize, formatTimestamp } from "../format";
+  import { getFormatLocale, getLocale, t } from "../i18n/state.svelte";
   import {
     reloadPlugin,
     revokePluginCapability,
@@ -95,6 +96,20 @@
     {/if}
   {/if}
 
+  <UiInsetList title={t("plugins.cost")}>
+    <UiListRow title={t("plugins.toolSchema")} description={formatByteSize(plugin.toolSchemaBytes, getLocale())} />
+    <UiListRow title={t("plugins.firstFrame")} description={formatByteSize(plugin.firstFrameBytes, getLocale())} />
+    <UiListRow
+      title={t("plugins.lastUsed")}
+      description={plugin.lastUsedAt ? formatTimestamp(plugin.lastUsedAt, getFormatLocale()) : t("plugins.neverUsed")}
+    />
+    <UiListRow title={t("plugins.process")} description={plugin.running ? t("plugins.running") : t("plugins.notRunning")}>
+      {#snippet action()}
+        {#if plugin.running}<UiButton onclick={() => stopPlugin(plugin.id)}>{t("plugins.stop")}</UiButton>{/if}
+      {/snippet}
+    </UiListRow>
+  </UiInsetList>
+
   <UiInsetList>
     <UiListRow title={t("nav.reload")} description={plugin.entry}>
       {#snippet action()}
@@ -106,13 +121,6 @@
         <UiButton onclick={() => showPluginInFinder(plugin.id)}>{t("downloadsPanel.showInFinder")}</UiButton>
       {/snippet}
     </UiListRow>
-    {#if plugin.running}
-      <UiListRow title={t("plugins.process")} description={t("plugins.running")}>
-        {#snippet action()}
-          <UiButton onclick={() => stopPlugin(plugin.id)}>{t("plugins.stop")}</UiButton>
-        {/snippet}
-      </UiListRow>
-    {/if}
   </UiInsetList>
 </div>
 

@@ -26,6 +26,9 @@ export function pluginFixtures(): BridgePluginRow[] {
 			skills: ["lilo-automations"],
 			skillConflicts: [],
 			supportDir: dir("com.example.automations"),
+			toolSchemaBytes: 620,
+			firstFrameBytes: 410,
+			lastUsedAt: 1_764_700_000,
 		},
 		// Enabled but idle: the sidecar exited and starts again on demand.
 		{
@@ -45,6 +48,9 @@ export function pluginFixtures(): BridgePluginRow[] {
 			skills: [],
 			skillConflicts: [],
 			supportDir: dir("com.example.connectors"),
+			toolSchemaBytes: 380,
+			firstFrameBytes: 0,
+			lastUsedAt: 0,
 		},
 		// Disabled, nothing granted yet, one setting of each type.
 		{
@@ -71,6 +77,9 @@ export function pluginFixtures(): BridgePluginRow[] {
 			skills: [],
 			skillConflicts: [],
 			supportDir: dir("com.example.reading-list"),
+			toolSchemaBytes: 240,
+			firstFrameBytes: 0,
+			lastUsedAt: 0,
 		},
 		// Failed validation: listed with its reason, never started.
 		{
@@ -91,6 +100,9 @@ export function pluginFixtures(): BridgePluginRow[] {
 			skills: [],
 			skillConflicts: [],
 			supportDir: dir("com.example.broken"),
+			toolSchemaBytes: 0,
+			firstFrameBytes: 0,
+			lastUsedAt: 0,
 		},
 	];
 }
