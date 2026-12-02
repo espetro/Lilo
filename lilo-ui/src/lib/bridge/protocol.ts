@@ -895,6 +895,9 @@ export interface BridgeCommandPayloadMap {
 	revokePluginCapability: { id: string; capability: string };
 	showPluginInFinder: { id: string };
 	stopPlugin: { id: string };
+	loadUnpackedPlugin: EmptyPayload;
+	installPluginFromURL: { url: string; sha256?: string };
+	reloadPlugin: { id: string };
 	joinMeeting: { id: string };
 	dismissMeeting: { id: string };
 	getAgentActivity: EmptyPayload;
@@ -1287,6 +1290,8 @@ export interface BridgeEventPayloadMap {
 	keepAwakeChanged: BridgeKeepAwakeState;
 	/** Every plugin the host knows, rejected ones included, after any change. */
 	pluginsChanged: { plugins: BridgePluginRow[] };
+	/** The outcome of one install action; `code` names a cataloged failure when `ok` is false. */
+	pluginInstallFinished: { action: "unpacked" | "url"; ok: boolean; pluginID?: string; code?: string; detail?: string };
 	/** The calendar event whose card shows, null when none does. */
 	meetingChanged: { meeting: BridgeMeeting | null };
 	agentActivity: {
@@ -1511,6 +1516,13 @@ export interface BridgePluginRow {
 	icon?: string;
 	enabled: boolean;
 	running: boolean;
+	/** Loaded from the app bundle rather than the user's Plugins folder. */
+	bundled: boolean;
+	/** False until the user has approved this copy through its first enable sheet. */
+	approved: boolean;
+	/** The executable path relative to the plugin folder, and whether it is a script or a binary. */
+	entry: string;
+	entryKind: "script" | "binary";
 	/** Set when the manifest failed validation: the plugin is listed, never started. */
 	rejectionReason?: string;
 	capabilities: string[];

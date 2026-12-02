@@ -19,7 +19,8 @@ final class AgentPluginToolsTests: AgentToolTestCase {
         host = PluginHost(
             settingsStore: context.settingsStore!,
             registry: PluginRegistry(userRoot: userRoot, bundledRoot: root.appendingPathComponent("bundled", isDirectory: true), supportRoot: root.appendingPathComponent("support", isDirectory: true)),
-            secrets: InMemoryPluginSecretStore()
+            secrets: InMemoryPluginSecretStore(),
+            installer: PluginInstaller(userRoot: userRoot)
         )
         control.pluginHostOverride = host
     }

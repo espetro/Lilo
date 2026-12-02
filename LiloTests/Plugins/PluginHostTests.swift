@@ -40,6 +40,7 @@ final class PluginHostTests: XCTestCase {
             settingsStore: store,
             registry: PluginRegistry(userRoot: userRoot, bundledRoot: bundledRoot, supportRoot: supportRoot),
             secrets: secrets,
+            installer: PluginInstaller(userRoot: userRoot),
             makeScheduler: { _ in scheduler }
         )
         return (host, store, secrets)
@@ -65,8 +66,13 @@ final class PluginHostTests: XCTestCase {
         XCTAssertEqual(stub["enabled"] as? Bool, false)
         XCTAssertEqual(stub["running"] as? Bool, false)
         XCTAssertEqual(stub["capabilities"] as? [String], ["settings:store"])
-        XCTAssertEqual(stub["grantedCapabilities"] as? [String], ["settings:store"])
+        // Installed is not approved: nothing is granted until the first enable sheet runs.
+        XCTAssertEqual(stub["grantedCapabilities"] as? [String], [])
         XCTAssertEqual(stub["supportDir"] as? String, supportRoot.appendingPathComponent("app.lilo.test.stub").path)
+        XCTAssertEqual(stub["bundled"] as? Bool, false)
+        XCTAssertEqual(stub["approved"] as? Bool, false)
+        XCTAssertEqual(stub["entry"] as? String, "bin/stub.sh")
+        XCTAssertEqual(stub["entryKind"] as? String, "script")
         XCTAssertNil(stub["rejectionReason"])
         let specs = try XCTUnwrap(stub["settings"] as? [[String: Any]])
         XCTAssertEqual(specs.first?["type"] as? String, "dropdown")
@@ -77,6 +83,46 @@ final class PluginHostTests: XCTestCase {
         let rejected = try XCTUnwrap(rows.first { $0["id"] as? String == "bad" })
         XCTAssertNotNil(rejected["rejectionReason"])
         XCTAssertEqual(rejected["capabilities"] as? [String], [])
+    }
+
+
+    func testFirstEnableWritesTheGrantBaselineEvenWithNoCapabilities() async throws {
+        try StubPlugin.write(at: userRoot.appendingPathComponent("stub"), manifest: ["capabilities": []])
+        let (host, store, _) = try makeHost()
+        await host.refresh()
+        let id = "app.lilo.test.stub"
+        XCTAssertNil(store.pluginCapabilityGrants[id])
+        let initialRows = await host.pluginRows()
+        XCTAssertEqual(initialRows.first?["approved"] as? Bool, false)
+
+        host.setEnabled(true, for: id)
+        XCTAssertEqual(store.pluginCapabilityGrants[id], [])
+        let rows = await host.pluginRows()
+        XCTAssertEqual(rows.first?["enabled"] as? Bool, true)
+        XCTAssertEqual(rows.first?["approved"] as? Bool, true)
+    }
+
+    func testInstallUnpackedLandsDisabledAndReloadDropsTheSession() async throws {
+        let external = root.appendingPathComponent("external", isDirectory: true)
+        try StubPlugin.write(at: external)
+        let (host, _, _) = try makeHost()
+
+        let install = await host.installUnpacked(from: external)
+        guard case .success(let id) = install else { return XCTFail("install failed: \(install)") }
+        XCTAssertEqual(id, "app.lilo.test.stub")
+        let installedRows = await host.pluginRows()
+        let installed = try XCTUnwrap(installedRows.first)
+        XCTAssertEqual(installed["enabled"] as? Bool, false)
+        XCTAssertEqual(installed["approved"] as? Bool, false)
+        XCTAssertEqual(installed["bundled"] as? Bool, false)
+
+        host.setEnabled(true, for: id)
+        let first = await host.session(for: id)
+        await host.reload(id: id)
+        let second = await host.session(for: id)
+        XCTAssertNotNil(first)
+        XCTAssertNotNil(second)
+        XCTAssertTrue(first !== second)
     }
 
     func testEnableAndGrantsPersistThroughTheSettingsStore() async throws {
@@ -103,7 +149,8 @@ final class PluginHostTests: XCTestCase {
             let host = PluginHost(
                 settingsStore: store,
                 registry: PluginRegistry(userRoot: userRoot, bundledRoot: bundledRoot, supportRoot: supportRoot),
-                secrets: secrets
+                secrets: secrets,
+                installer: PluginInstaller(userRoot: userRoot)
             )
             return (host, store, secrets)
         }()
@@ -290,7 +337,7 @@ final class PluginHostTests: XCTestCase {
         let (host, _, _) = try makeHost(scheduler: scheduler)
         await host.refresh()
         host.setEnabled(true, for: "app.lilo.test.stub")
-        _ = await try api(for: host).handle("schedule.set", params: .object(["id": .string("job"), "delay": .number(5)]))
+        _ = try await api(for: host).handle("schedule.set", params: .object(["id": .string("job"), "delay": .number(5)]))
 
         scheduler.fire("job")
         let log = folder.appendingPathComponent("received.log")
