@@ -1323,7 +1323,8 @@
       "pageAct": "Auf Seiten handeln (fragt vorher)",
       "settingsStore": "Eigene Einstellungen speichern",
       "uiSurface": "Eigenes Fenster zeigen",
-      "filesPluginDir": "Eigenen Ordner nutzen"
+      "filesPluginDir": "Eigenen Ordner nutzen",
+      "storageKV": "Schlüssel-Wert-Daten speichern"
     },
     "loadUnpacked": "Entpacktes Plugin laden…",
     "installURL": "Von URL installieren…",
@@ -1342,7 +1343,8 @@
       "alreadyInstalled": "Dieses Plugin ist bereits installiert.",
       "checksumMismatch": "Die Prüfsumme passt nicht zum Archiv.",
       "invalidPlugin": "Dies ist kein gültiges Lilo-Plugin."
-    }
+    },
+    "skillConflict": "Skill-Name bereits vergeben"
   },
   "commandBar": {
     "hintPeek": "Vorschau",

@@ -1323,7 +1323,8 @@
       "pageAct": "Agir sur les pages (demande d'abord)",
       "settingsStore": "Enregistrer ses réglages",
       "uiSurface": "Afficher son propre panneau",
-      "filesPluginDir": "Utiliser son propre dossier"
+      "filesPluginDir": "Utiliser son propre dossier",
+      "storageKV": "Stocker des données clé-valeur"
     },
     "loadUnpacked": "Charger un plugin décompressé…",
     "installURL": "Installer depuis une URL…",
@@ -1342,7 +1343,8 @@
       "alreadyInstalled": "Ce plugin est déjà installé.",
       "checksumMismatch": "La somme de contrôle ne correspond pas à l’archive.",
       "invalidPlugin": "Ceci n’est pas un plugin Lilo valide."
-    }
+    },
+    "skillConflict": "Nom de skill déjà utilisé"
   },
   "commandBar": {
     "hintPeek": "Aperçu",

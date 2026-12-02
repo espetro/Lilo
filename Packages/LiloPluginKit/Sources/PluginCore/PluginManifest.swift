@@ -70,17 +70,20 @@ public struct PluginManifest: Codable, Equatable, Sendable {
     public struct Contributes: Codable, Equatable, Sendable {
         public let tools: [Tool]
         public let settings: [Setting]
+        /// Skill folder names under `skills/`, linked for agents while the plugin is enabled.
+        public let skills: [String]
 
-        public init(tools: [Tool] = [], settings: [Setting] = []) {
+        public init(tools: [Tool] = [], settings: [Setting] = [], skills: [String] = []) {
             self.tools = tools
             self.settings = settings
+            self.skills = skills
         }
 
         public init(from decoder: any Decoder) throws {
             let container = try decoder.container(keyedBy: CodingKeys.self)
-            // A plugin may contribute only one kind.
             tools = try container.decodeIfPresent([Tool].self, forKey: .tools) ?? []
             settings = try container.decodeIfPresent([Setting].self, forKey: .settings) ?? []
+            skills = try container.decodeIfPresent([String].self, forKey: .skills) ?? []
         }
     }
 
@@ -152,7 +155,7 @@ public struct PluginManifest: Codable, Equatable, Sendable {
     private static let topLevelKeys: Set<String> = [
         "schemaVersion", "protocolVersion", "id", "title", "version", "entry", "capabilities", "contributes"
     ]
-    private static let contributesKeys: Set<String> = ["tools", "settings"]
+    private static let contributesKeys: Set<String> = ["tools", "settings", "skills"]
     private static let toolKeys: Set<String> = ["name", "description", "inputSchema", "consent"]
     private static let settingKeys: Set<String> = ["name", "type", "title", "options", "default", "required"]
 
@@ -190,6 +193,12 @@ public struct PluginManifest: Codable, Equatable, Sendable {
               !isDirectory.boolValue, FileManager.default.isExecutableFile(atPath: entryURL.path) else {
             throw PluginManifestError.entryNotExecutable(manifest.entry)
         }
+        for skill in manifest.contributes.skills {
+            let document = pluginRoot.appendingPathComponent("skills/\(skill)/SKILL.md")
+            guard FileManager.default.fileExists(atPath: document.path) else {
+                throw PluginManifestError.invalidField("contributes.skills.\(skill)")
+            }
+        }
         return manifest
     }
 
@@ -215,6 +224,12 @@ public struct PluginManifest: Codable, Equatable, Sendable {
                 if let consent = tool["consent"] as? String, PluginConsentTier(rawValue: consent) == nil {
                     throw PluginManifestError.invalidField("contributes.tools.consent")
                 }
+            }
+        }
+        if let raw = contributes["skills"] {
+            guard let skills = raw as? [String] else { throw PluginManifestError.invalidField("contributes.skills") }
+            for skill in skills where skill.range(of: #"^[a-z0-9][a-z0-9-]{0,63}$"#, options: .regularExpression) == nil {
+                throw PluginManifestError.invalidField("contributes.skills.\(skill)")
             }
         }
         if let raw = contributes["settings"] {

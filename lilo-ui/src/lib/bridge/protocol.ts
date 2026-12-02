@@ -1530,6 +1530,10 @@ export interface BridgePluginRow {
 	settings: BridgePluginSettingSpec[];
 	/** The values the user set; a missing name takes the spec's `default`. */
 	settingValues: Record<string, BridgePluginSettingValue>;
+	/** Skill names the plugin contributes while enabled. */
+	skills: string[];
+	/** Namespaced skill links blocked by a user or foreign skill. */
+	skillConflicts: string[];
 	/** The plugin's own support folder. */
 	supportDir: string;
 }
