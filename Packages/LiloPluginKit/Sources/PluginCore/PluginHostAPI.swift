@@ -28,6 +28,8 @@ public struct PluginHostAdapters: Sendable {
     /// Arm a one-shot job `delay` seconds out; the host delivers the fire as `schedule.fire`.
     public var armSchedule: @Sendable (_ jobID: String, _ delay: TimeInterval) async -> Void
     public var cancelSchedule: @Sendable (_ jobID: String) async -> Void
+    /// A validated declarative view update for one of the plugin's declared panels.
+    public var updatePanel: @Sendable (_ pluginID: String, _ panel: String, _ update: [String: JSONValue]) async -> Void
 
     public init(
         listTabs: @escaping @Sendable () async -> [PluginTab] = { [] },
@@ -35,7 +37,8 @@ public struct PluginHostAdapters: Sendable {
         settingValues: @escaping @Sendable (String) async -> [String: JSONValue] = { _ in [:] },
         setSettingValue: @escaping @Sendable (String, String, JSONValue) async -> Void = { _, _, _ in },
         armSchedule: @escaping @Sendable (String, TimeInterval) async -> Void = { _, _ in },
-        cancelSchedule: @escaping @Sendable (String) async -> Void = { _ in }
+        cancelSchedule: @escaping @Sendable (String) async -> Void = { _ in },
+        updatePanel: @escaping @Sendable (String, String, [String: JSONValue]) async -> Void = { _, _, _ in }
     ) {
         self.listTabs = listTabs
         self.openTab = openTab
@@ -43,6 +46,7 @@ public struct PluginHostAdapters: Sendable {
         self.setSettingValue = setSettingValue
         self.armSchedule = armSchedule
         self.cancelSchedule = cancelSchedule
+        self.updatePanel = updatePanel
     }
 }
 
@@ -77,6 +81,7 @@ public struct PluginHostAPI: Sendable {
         case "files.read", "files.write", "files.list": return .filesPluginDir
         case "kv.get", "kv.set", "kv.delete": return .storageKV
         case "schedule.set", "schedule.cancel": return .schedule
+        case "panel.update": return .panelNotch
         default: return nil
         }
     }
@@ -131,6 +136,24 @@ public struct PluginHostAPI: Sendable {
                     return .failure(PluginRequestError(code: -32002, message: "No window can open the tab"))
                 }
                 return .success(tab.json)
+            case "panel.update":
+                guard let panel = string("panel") else { return missing }
+                var update: [String: JSONValue] = [:]
+                if let view = object["view"] {
+                    guard PluginCatalog.isValid(view) else { return missing }
+                    update["view"] = view
+                }
+                if let badge = object["badge"] {
+                    if badge != .null, case .string = badge {} else if badge != .null { return missing }
+                    update["badge"] = badge
+                }
+                if let title = object["title"] {
+                    guard case .string = title else { return missing }
+                    update["title"] = title
+                }
+                guard !update.isEmpty else { return missing }
+                await adapters.updatePanel(pluginID, panel, update)
+                return .success(.null)
             case "kv.get":
                 guard let key = string("key") else { return missing }
                 return .success(try storage.value(for: key))

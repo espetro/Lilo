@@ -298,6 +298,74 @@ final class PluginHostTests: XCTestCase {
         XCTAssertEqual(settings, .success(.object(["mode": .string("fast")])))
     }
 
+
+    // MARK: - panel:notch panels
+
+    private func writePanelStub() throws {
+        let folder = userRoot.appendingPathComponent("stub")
+        try StubPlugin.write(at: folder, manifest: [
+            "capabilities": ["panel:notch"],
+            "contributes": ["panels": ["tasks": ["title": "Tasks"]]]
+        ])
+        let panels = folder.appendingPathComponent("panels", isDirectory: true)
+        try FileManager.default.createDirectory(at: panels, withIntermediateDirectories: true)
+        try #"{"type":"text","text":"Static tasks"}"#.write(to: panels.appendingPathComponent("tasks.json"), atomically: true, encoding: .utf8)
+    }
+
+    func testPanelRowsUseTheStaticViewThenThePluginLivePatch() async throws {
+        try writePanelStub()
+        let (host, _, _) = try makeHost()
+        await host.refresh()
+        host.setEnabled(true, for: "app.lilo.test.stub")
+
+        var rows = host.pluginPanelRows()
+        var row = try XCTUnwrap(rows.first)
+        XCTAssertEqual(row["id"] as? String, "app.lilo.test.stub/tasks")
+        XCTAssertEqual(row["title"] as? String, "Tasks")
+        XCTAssertEqual(row["slot"] as? String, "footer")
+        XCTAssertEqual(row["open"] as? Bool, false)
+        XCTAssertEqual((row["view"] as? [String: Any])?["text"] as? String, "Static tasks")
+        XCTAssertNil(row["badge"])
+
+        let api = try api(for: host)
+        let update = await api.handle("panel.update", params: .object([
+            "panel": .string("tasks"),
+            "badge": .string("2"),
+            "title": .string("Tasks today"),
+            "view": .object(["type": .string("text"), "text": .string("Two left")])
+        ]))
+        XCTAssertEqual(update, .success(.null))
+
+        rows = host.pluginPanelRows()
+        row = try XCTUnwrap(rows.first)
+        XCTAssertEqual(row["title"] as? String, "Tasks today")
+        XCTAssertEqual(row["badge"] as? String, "2")
+        XCTAssertEqual((row["view"] as? [String: Any])?["text"] as? String, "Two left")
+    }
+
+    func testPanelSlotAndOpenStatePersistWhileUndeclaredPanelsCannotAppear() async throws {
+        try writePanelStub()
+        let (host, store, _) = try makeHost()
+        await host.refresh()
+        host.setEnabled(true, for: "app.lilo.test.stub")
+
+        host.setPanelState(open: nil, slot: "sidebar-left", pluginID: "app.lilo.test.stub", panelID: "tasks")
+        XCTAssertEqual(store.pluginPanelStates["app.lilo.test.stub/tasks"]?["slot"], "sidebar-left")
+        XCTAssertEqual(host.pluginPanelRows().first?["slot"] as? String, "sidebar-left")
+
+        // An undeclared panel is ignored even when the plugin was granted panel:notch.
+        let api = try api(for: host)
+        _ = await api.handle("panel.update", params: .object([
+            "panel": .string("spy"),
+            "view": .object(["type": .string("text"), "text": .string("not declared")])
+        ]))
+        XCTAssertFalse(host.pluginPanelRows().contains { ($0["panelID"] as? String) == "spy" })
+
+        // Invalid slots never persist; the safe footer default remains.
+        host.setPanelState(open: nil, slot: "overlay-everything", pluginID: "app.lilo.test.stub", panelID: "tasks")
+        XCTAssertEqual(store.pluginPanelStates["app.lilo.test.stub/tasks"]?["slot"], "sidebar-left")
+    }
+
     func testTabAdapterMapsATabToIDURLAndTitle() {
         let tab = Tab(id: UUID(), url: URL(string: "https://example.com/a"), title: "Example")
         XCTAssertEqual(

@@ -9,6 +9,15 @@ private final class Calls: @unchecked Sendable {
     var opened: [URL] { lock.withLock { urls } }
 }
 
+private final class PanelUpdates: @unchecked Sendable {
+    private let lock = NSLock()
+    private var entries: [(plugin: String, panel: String, update: [String: JSONValue])] = []
+    func record(_ plugin: String, _ panel: String, _ update: [String: JSONValue]) {
+        lock.withLock { entries.append((plugin, panel, update)) }
+    }
+    var all: [(plugin: String, panel: String, update: [String: JSONValue])] { lock.withLock { entries } }
+}
+
 private final class Grants: @unchecked Sendable {
     private let lock = NSLock()
     private var set: Set<PluginCapability>
@@ -161,4 +170,38 @@ final class PluginHostAPITests: XCTestCase {
         let revoked = try await ask(42)
         XCTAssertEqual((revoked["error"] as? [String: Any])?["code"] as? Int, PluginRequestError.capabilityNotGranted.code)
     }
+
+    func testPanelUpdateRequiresTheGrantAndAValidCatalog() async throws {
+        let updates = PanelUpdates()
+        let deniedAPI = PluginHostAPI(
+            pluginID: "app.lilo.test.stub", supportDirectory: support, secrets: InMemoryPluginSecretStore(),
+            adapters: PluginHostAdapters(updatePanel: { plugin, panel, update in updates.record(plugin, panel, update) }),
+            granted: { [] }
+        )
+        let view: JSONValue = .object(["type": .string("text"), "text": .string("Open tasks")])
+        let denied = await deniedAPI.handle("panel.update", params: params(["panel": .string("tasks"), "view": view]))
+        XCTAssertEqual(denied, .failure(.capabilityNotGranted))
+
+        let grantedAPI = PluginHostAPI(
+            pluginID: "app.lilo.test.stub", supportDirectory: support, secrets: InMemoryPluginSecretStore(),
+            adapters: PluginHostAdapters(updatePanel: { plugin, panel, update in updates.record(plugin, panel, update) }),
+            granted: { [.panelNotch] }
+        )
+        let invalidView: JSONValue = .object(["type": .string("html")])
+        let invalid = await grantedAPI.handle("panel.update", params: params(["panel": .string("tasks"), "view": invalidView]))
+        XCTAssertEqual(invalid, .failure(.invalidParams("Missing or invalid params for panel.update")))
+        let empty = await grantedAPI.handle("panel.update", params: params(["panel": .string("tasks")]))
+        XCTAssertEqual(empty, .failure(.invalidParams("Missing or invalid params for panel.update")))
+        let updated = await grantedAPI.handle("panel.update", params: params([
+            "panel": .string("tasks"), "view": view, "badge": .string("3")
+        ]))
+        XCTAssertEqual(updated, .success(.null))
+        let recorded = updates.all
+        XCTAssertEqual(recorded.count, 1)
+        XCTAssertEqual(recorded[0].plugin, "app.lilo.test.stub")
+        XCTAssertEqual(recorded[0].panel, "tasks")
+        XCTAssertEqual(recorded[0].update["badge"], .string("3"))
+    }
+
+
 }
