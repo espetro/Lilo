@@ -228,6 +228,10 @@ final class SettingsBridgeHandler: BridgeHandler {
                 if key == "littleWindowHotKey" { (NSApp.delegate as? AppDelegate)?.applyLittleWindowHotKey() }
                 if key.hasPrefix("terminal") { onTerminalSettingsChanged?() }
                 if key == "agentControlEnabled" { context?.agentControl.setEnabled(value == "true") }
+                if key == AgentControl.agentsProfileKey {
+                    if let id = UUID(uuidString: value) { engineFactory?.agentsProfileId = id }
+                    await publishAgentClients()
+                }
                 publishSettings(using: store)
                 if Self.filterListKeys.contains(key) { await updateFilterLists() }
             }
