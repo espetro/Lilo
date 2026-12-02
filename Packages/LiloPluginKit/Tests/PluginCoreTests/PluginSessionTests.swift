@@ -145,6 +145,27 @@ final class PluginSessionTests: XCTestCase {
         XCTAssertEqual(spawns.count, 2)
     }
 
+
+    func testWirePayloadsRoundTripWithoutSlashEscapes() async throws {
+        let (session, transports) = session(clock: ManualClock(), spawns: SpawnCounter())
+        try await session.start()
+        var generator = SplitMix64(seed: 0x5eed)
+        let edgeStrings = [
+            "https://example.com/a/b?x=/&y=%2F", "quote \" newline \n tab \t",
+            "unicode  ελληνικά", "/", "///", "emoji 🧩"
+        ]
+        for index in 0..<80 {
+            let value = wireValue(depth: index % 4, index: index, using: &generator, edgeStrings: edgeStrings)
+            _ = try await session.request("ping", params: ["value": value])
+            let line = try XCTUnwrap(transports[0].sent.last)
+            let text = try XCTUnwrap(String(data: line, encoding: .utf8))
+            XCTAssertFalse(text.contains("\\/"), text)
+            let object = try XCTUnwrap(JSONSerialization.jsonObject(with: line) as? [String: Any])
+            let params = try XCTUnwrap(object["params"] as? [String: Any])
+            XCTAssertEqual(JSONValue(any: params["value"]), value, "case \(index)")
+        }
+    }
+
     func testRPCErrorPropagates() async {
         let (session, _) = session(clock: ManualClock(), spawns: SpawnCounter())
         await XCTAssertThrowsErrorAsync(try await session.request("bogus")) {
@@ -167,6 +188,40 @@ final class PluginSessionTests: XCTestCase {
         ])
         await waitUntil { seen.count == 1 }
     }
+}
+
+
+private struct SplitMix64: RandomNumberGenerator {
+    var state: UInt64
+    init(seed: UInt64) { state = seed }
+    mutating func next() -> UInt64 {
+        state &+= 0x9e3779b97f4a7c15
+        var z = state
+        z = (z ^ (z >> 30)) &* 0xbf58476d1ce4e5b9
+        z = (z ^ (z >> 27)) &* 0x94d049bb133111eb
+        return z ^ (z >> 31)
+    }
+}
+
+private func wireValue(depth: Int, index: Int, using generator: inout SplitMix64, edgeStrings: [String]) -> JSONValue {
+    if depth == 0 {
+        switch Int(generator.next() % 5) {
+        case 0: return .string(edgeStrings[Int(generator.next() % UInt64(edgeStrings.count))] + "/\(index)")
+        case 1: return .number(Double(index) + 0.25)
+        case 2: return .bool(index % 2 == 0)
+        case 3: return .null
+        default: return .string(String(repeating: "x/", count: Int(generator.next() % 13)))
+        }
+    }
+    let fields = Int(generator.next() % 4) + 1
+    if generator.next() % 2 == 0 {
+        return .array((0..<fields).map { wireValue(depth: depth - 1, index: index &+ $0, using: &generator, edgeStrings: edgeStrings) })
+    }
+    var object: [String: JSONValue] = [:]
+    for field in 0..<fields {
+        object["field/\(field)"] = wireValue(depth: depth - 1, index: index &+ field &+ 1, using: &generator, edgeStrings: edgeStrings)
+    }
+    return .object(object)
 }
 
 private extension PluginSession {

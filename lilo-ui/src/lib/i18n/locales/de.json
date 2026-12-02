@@ -1322,8 +1322,9 @@
       "pageRead": "Seiteninhalt lesen",
       "pageAct": "Auf Seiten handeln (fragt vorher)",
       "settingsStore": "Eigene Einstellungen speichern",
-      "uiSurface": "Eigenes Fenster zeigen",
-      "filesPluginDir": "Eigenen Ordner nutzen"
+      "panelNotch": "Eigenes Fenster zeigen",
+      "filesPluginDir": "Eigenen Ordner nutzen",
+      "storageKV": "Schlüssel-Wert-Daten speichern"
     },
     "loadUnpacked": "Entpacktes Plugin laden…",
     "installURL": "Von URL installieren…",
@@ -1342,7 +1343,17 @@
       "alreadyInstalled": "Dieses Plugin ist bereits installiert.",
       "checksumMismatch": "Die Prüfsumme passt nicht zum Archiv.",
       "invalidPlugin": "Dies ist kein gültiges Lilo-Plugin."
-    }
+    },
+    "skillConflict": "Skill-Name bereits vergeben",
+    "panelSlot": "Panelposition",
+    "panelSlots": {
+      "address-left": "Adressleiste links",
+      "address-right": "Adressleiste rechts",
+      "sidebar-left": "Seitenleiste links",
+      "sidebar-right": "Seitenleiste rechts",
+      "footer": "Fußzeile"
+    },
+    "togglePanel": "Panel {name} ein-/ausblenden"
   },
   "commandBar": {
     "hintPeek": "Vorschau",

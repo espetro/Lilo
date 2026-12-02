@@ -7,7 +7,7 @@ const receive = (msg: Record<string, unknown>): void => (globalThis as unknown a
 
 const plugin = (id: string, overrides: Record<string, unknown> = {}) => ({
 	id, title: id, version: "1.0.0", enabled: false, running: false, capabilities: [], grantedCapabilities: [],
-	settings: [], settingValues: {}, supportDir: `/Users/example/Plugins/${id}`,
+	settings: [], settingValues: {}, skills: [], skillConflicts: [], supportDir: `/Users/example/Plugins/${id}`,
 	bundled: false, approved: true, entry: "bin/plugin.sh", entryKind: "script", ...overrides,
 });
 

@@ -35,6 +35,87 @@ final class PluginManifestTests: XCTestCase {
         XCTAssertEqual(manifest.contributes.tools.first?.consentTier, .read)
     }
 
+    func testLoadsDeclaredSkillsOnlyWhenTheirDocumentExists() throws {
+        let folder = plugin("skilled")
+        let document = folder.appendingPathComponent("skills/lilo-checks/SKILL.md")
+        try FileManager.default.createDirectory(at: document.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try "# Checks".write(to: document, atomically: true, encoding: .utf8)
+        let manifest = try StubPlugin.write(at: folder, manifest: [
+            "contributes": ["skills": ["lilo-checks"]]
+        ])
+        XCTAssertEqual(manifest.contributes.skills, ["lilo-checks"])
+
+        XCTAssertThrowsError(try StubPlugin.write(at: plugin("missing-skill"), manifest: [
+            "contributes": ["skills": ["lilo-missing"]]
+        ])) {
+            guard case PluginManifestError.invalidField(let field) = $0 else {
+                return XCTFail("expected invalidField, got \($0)")
+            }
+            XCTAssertEqual(field, "contributes.skills.lilo-missing")
+        }
+    }
+
+    func testRejectsBadSkillNamesAndTypes() throws {
+        for (index, skill) in ["Upper", "../outside", "bad space"].enumerated() {
+            XCTAssertThrowsError(try StubPlugin.write(at: plugin("bad-skill-\(index)"), manifest: [
+                "contributes": ["skills": [skill]]
+            ])) {
+                guard case PluginManifestError.invalidField(let field) = $0 else {
+                    return XCTFail("expected invalidField for \(skill), got \($0)")
+                }
+                XCTAssertEqual(field, "contributes.skills.\(skill)")
+            }
+        }
+        XCTAssertThrowsError(try StubPlugin.write(at: plugin("bad-skills-type"), manifest: [
+            "contributes": ["skills": "lilo-checks"]
+        ])) {
+            guard case PluginManifestError.invalidField(let field) = $0 else {
+                return XCTFail("expected invalidField, got \($0)")
+            }
+            XCTAssertEqual(field, "contributes.skills")
+        }
+    }
+
+
+    func testLoadsDeclaredPanelsOnlyWithTheCapabilityAndAValidCatalog() throws {
+        let folder = plugin("paneled")
+        let panels = folder.appendingPathComponent("panels", isDirectory: true)
+        try FileManager.default.createDirectory(at: panels, withIntermediateDirectories: true)
+        try #"{"type":"column","children":[{"type":"text","text":"Open tasks"},{"type":"button","title":"Add","action":"add"}]}"#
+            .write(to: panels.appendingPathComponent("tasks.json"), atomically: true, encoding: .utf8)
+        let manifest = try StubPlugin.write(at: folder, manifest: [
+            "capabilities": ["panel:notch"],
+            "contributes": ["panels": ["tasks": ["title": "Tasks"]]]
+        ])
+        XCTAssertEqual(manifest.contributes.panels["tasks"]?.title, "Tasks")
+
+        XCTAssertThrowsError(try StubPlugin.write(at: plugin("panel-no-capability"), manifest: [
+            "contributes": ["panels": ["tasks": ["title": "Tasks"]]]
+        ])) {
+            guard case PluginManifestError.invalidField(let field) = $0 else {
+                return XCTFail("expected invalidField, got \($0)")
+            }
+            XCTAssertEqual(field, "capabilities")
+        }
+    }
+
+    func testRejectsBadPanelMetadataAndCatalogs() throws {
+        for (index, panels) in [
+            ["tasks": ["title": "Tasks", "surprise": 1]],
+            ["Tasks": ["title": "Tasks"]],
+            ["tasks": ["title": ""]]
+        ].enumerated() {
+            XCTAssertThrowsError(try StubPlugin.write(at: plugin("bad-panel-\(index)"), manifest: [
+                "capabilities": ["panel:notch"], "contributes": ["panels": panels]
+            ])) {
+                switch $0 {
+                case PluginManifestError.invalidField, PluginManifestError.unknownKey: break
+                default: XCTFail("expected a schema rejection, got \($0)")
+                }
+            }
+        }
+    }
+
     func testContributesDecodesWithEitherKeyAlone() throws {
         let settingsOnly = try StubPlugin.write(at: plugin("settings-only"), manifest: [
             "contributes": ["settings": [["name": "k", "type": "text", "title": "K"]]]

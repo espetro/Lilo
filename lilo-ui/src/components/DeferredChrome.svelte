@@ -21,6 +21,7 @@
   import SidebarLinkDrop from "./sidebar/SidebarLinkDrop.svelte";
   import WhatsNewHost from "./whatsnew/WhatsNewHost.svelte";
   import AgentConnectModal from "./agents/AgentConnectModal.svelte";
+  import PluginPanelsHost from "./plugins/PluginPanelsHost.svelte";
   import ErrorBoundary from "./ui/ErrorBoundary.svelte";
   import { getPageShell, isClearBrowsingDataOpen, isDesignSystemShellOpen, reportPageShellState } from "../stores/panels.svelte";
   import { getSetting } from "../stores/settings.svelte";
@@ -100,6 +101,7 @@
 <HoverLinkBar />
 <TabSharePicker />
 <AgentConnectModal />
+<PluginPanelsHost />
 {#if isClearBrowsingDataOpen()}
   {#await import("./settings/SettingsBrowsingData.svelte") then sheet}
     <sheet.default />

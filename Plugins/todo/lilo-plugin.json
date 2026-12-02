@@ -1,0 +1,84 @@
+{
+  "schemaVersion": 1,
+  "protocolVersion": 1,
+  "id": "app.lilo.todo",
+  "title": "Tasks",
+  "version": "1.0.0",
+  "entry": "bin/todo",
+  "capabilities": [
+    "storage:kv",
+    "panel:notch"
+  ],
+  "contributes": {
+    "tools": [
+      {
+        "name": "todo_list",
+        "description": "List the shared tasks, oldest first.",
+        "inputSchema": {
+          "type": "object"
+        },
+        "consent": "read"
+      },
+      {
+        "name": "todo_add",
+        "description": "Add one task to the shared list.",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "title": {
+              "type": "string",
+              "description": "The task's title"
+            }
+          },
+          "required": [
+            "title"
+          ]
+        },
+        "consent": "reversible-write"
+      },
+      {
+        "name": "todo_update",
+        "description": "Rename a task or change whether it is done.",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "title": {
+              "type": "string"
+            },
+            "done": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "id"
+          ]
+        },
+        "consent": "reversible-write"
+      },
+      {
+        "name": "todo_complete",
+        "description": "Mark one shared task as done.",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "id"
+          ]
+        },
+        "consent": "reversible-write"
+      }
+    ],
+    "panels": {
+      "tasks": {
+        "title": "Tasks"
+      }
+    }
+  }
+}
