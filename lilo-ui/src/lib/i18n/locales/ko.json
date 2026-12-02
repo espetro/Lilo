@@ -601,11 +601,6 @@
         "description": "Claude Code, Codex, Gemini 등 여러 에이전트와 내 구독으로 탭에서 대화합니다.",
         "keywords": "에이전트 AI ACP 채팅 대화 질문 Claude Codex Gemini Copilot"
       },
-      "agentProfile": {
-        "title": "에이전트 프로필",
-        "description": "에이전트는 선택한 프로필에서 작동합니다. 전용 공간, 쿠키 및 방문 기록이 사용자 것과 분리됩니다.",
-        "keywords": "에이전트 프로필 공간 쿠키 기본"
-      },
       "agentConversationPlacement": {
         "title": "대화 위치",
         "description": "Ask Bar에서 시작한 대화가 표시되는 위치입니다.",
@@ -935,6 +930,11 @@
     "spaces": "스페이스",
     "newSpace": "새 스페이스",
     "signedInAs": "{space}, {profile} 프로필로 로그인됨"
+  },
+  "agentTabs": {
+    "background": "에이전트 탭, 백그라운드",
+    "close": "탭 닫기",
+    "closeAll": "모두 닫기"
   },
   "sidebar": {
     "resize": "사이드바 너비",
@@ -1313,7 +1313,6 @@
     "notGranted": "허용되지 않음",
     "revoke": "철회",
     "revokeLabel": "{name}의 {capability} 철회",
-    "grantLabel": "{name}에 {capability} 허용",
     "settings": "설정",
     "folder": "플러그인 폴더",
     "process": "프로세스",

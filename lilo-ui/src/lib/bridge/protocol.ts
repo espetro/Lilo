@@ -895,7 +895,7 @@ export interface BridgeCommandPayloadMap {
 	pluginPanelAction: { pluginID: string; panelID: string; action: string; values: Record<string, string> };
 	setPluginEnabled: { id: string; enabled: boolean };
 	setPluginSetting: { id: string; name: string; value: BridgePluginSettingValue };
-	revokePluginCapability: { id: string; capability: string; granted: boolean };
+	revokePluginCapability: { id: string; capability: string };
 	showPluginInFinder: { id: string };
 	stopPlugin: { id: string };
 	loadUnpackedPlugin: EmptyPayload;
@@ -904,6 +904,7 @@ export interface BridgeCommandPayloadMap {
 	joinMeeting: { id: string };
 	dismissMeeting: { id: string };
 	getAgentActivity: EmptyPayload;
+	closeBackgroundTab: { id: string };
 	/** `alwaysAllowSite`: the site whose consequential actions the user always allows from now on. */
 	agentControlResponse: { requestId: string; granted: boolean; alwaysAllowSite?: string };
 	openLoginItemsSettings: EmptyPayload;
@@ -1311,6 +1312,8 @@ export interface BridgeEventPayloadMap {
 		isolatedSpaceIds: string[];
 		/** What the latest call running in each Agents space does, by space id. */
 		moods: Record<string, BridgeAgentMood>;
+		/** Agent tabs of hidden Agents and isolated spaces, for the sidebar's background group. */
+		backgroundTabs: BridgeBackgroundAgentTab[];
 	};
 	agentClientsLoaded: BridgeAgentClientsSnapshot;
 	agentClientPreview: BridgeAgentClientPreview;
@@ -1691,6 +1694,18 @@ export interface BridgeAgentClient {
 	spaceIds: string[];
 	/** It asked the user something and a call waits on the answer. */
 	waitingForUser: boolean;
+}
+
+/** A tab of a hidden Agents or isolated space: off screen, but holding its page's memory until closed. */
+export interface BridgeBackgroundAgentTab {
+	id: string;
+	/** The hidden space the tab lives in. */
+	spaceId: string;
+	title: string;
+	/** The page's host, empty before the first navigation. */
+	host: string;
+	/** The agent client that opened the tab, empty when none can be named. */
+	client: string;
 }
 
 export type BridgeMediaAction = "play" | "pause" | "nexttrack" | "previoustrack";

@@ -99,3 +99,43 @@ test("a client waiting on the user carries that flag through to the clients list
 	assert.equal(claude.waitingForUser, true);
 	assert.equal(cursor.waitingForUser, false);
 });
+
+test("background agent tabs update only when the set changes", async () => {
+	const posted = stubBridgeWindow();
+	const store = await loadAgentsStore();
+
+	assert.deepEqual(store.getBackgroundAgentTabs(), []);
+
+	const tabs = [
+		{ id: "t1", spaceId: "agents", title: "Report", host: "example.com", client: "claude-ai" },
+		{ id: "t2", spaceId: "agents", title: "Notes", host: "", client: "" },
+	];
+	receive({ event: "agentActivity", clients: [], agentsSpaceIds: ["agents"], hiddenAgentsSpaceIds: ["agents"], moods: {}, backgroundTabs: tabs });
+	assert.deepEqual(store.getBackgroundAgentTabs(), tabs);
+
+	receive({ event: "agentActivity", clients: [], agentsSpaceIds: ["agents"], hiddenAgentsSpaceIds: ["agents"], moods: {}, backgroundTabs: tabs });
+	assert.deepEqual(store.getBackgroundAgentTabs(), tabs);
+
+	receive({ event: "agentActivity", clients: [], agentsSpaceIds: ["agents"], hiddenAgentsSpaceIds: ["agents"], moods: {}, backgroundTabs: [] });
+	assert.deepEqual(store.getBackgroundAgentTabs(), []);
+	assert.equal(iconRequests(posted), 0);
+});
+
+test("closing a background agent tab asks the native side to close it", async () => {
+	const posted = stubBridgeWindow();
+	const store = await loadAgentsStore();
+
+	receive({
+		event: "agentActivity",
+		clients: [],
+		agentsSpaceIds: ["agents"],
+		hiddenAgentsSpaceIds: ["agents"],
+		moods: {},
+		backgroundTabs: [{ id: "t1", spaceId: "agents", title: "Report", host: "example.com", client: "claude-ai" }],
+	});
+
+	store.getBackgroundAgentTabs().forEach((tab: { id: string }) => store.closeBackgroundAgentTab(tab.id));
+
+	const closes = posted.filter((message) => message.action === "closeBackgroundTab");
+	assert.deepEqual(closes.map((message) => message.payload), [{ id: "t1" }]);
+});

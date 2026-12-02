@@ -601,11 +601,6 @@
         "description": "Praat in een tabblad met Claude Code, Codex, Gemini en andere agents, met je eigen abonnementen.",
         "keywords": "agent ai acp chat gesprek vragen claude codex gemini copilot"
       },
-      "agentProfile": {
-        "title": "Agentprofiel",
-        "description": "Agenten werken in het gekozen profiel: met hun eigen space, cookies en geschiedenis, gescheiden van die van jou.",
-        "keywords": "agent profiel space cookies standaard"
-      },
       "agentConversationPlacement": {
         "title": "Gespreksweergave",
         "description": "Waar een gesprek verschijnt dat in de vraagbalk is gestart.",
@@ -935,6 +930,11 @@
     "spaces": "Ruimtes",
     "newSpace": "Nieuwe ruimte",
     "signedInAs": "{space}, aangemeld als {profile}"
+  },
+  "agentTabs": {
+    "background": "Agent-tabs, op achtergrond",
+    "close": "Tab sluiten",
+    "closeAll": "Alles sluiten"
   },
   "sidebar": {
     "resize": "Breedte van navigatiekolom",
@@ -1313,7 +1313,6 @@
     "notGranted": "Niet toegestaan",
     "revoke": "Intrekken",
     "revokeLabel": "{capability} van {name} intrekken",
-    "grantLabel": "{capability} voor {name} toestaan",
     "settings": "Instellingen",
     "folder": "Pluginmap",
     "process": "Proces",

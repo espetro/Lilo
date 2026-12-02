@@ -49,6 +49,7 @@ final class SettingsBridgeHandler: BridgeHandler {
         "getAgentActionLog",
         "openAgentActionLog",
         "getAgentRuns",
+        "closeBackgroundTab",
         "getUpdaterStatus",
         "checkForUpdates",
         "installUpdate",
@@ -228,10 +229,6 @@ final class SettingsBridgeHandler: BridgeHandler {
                 if key == "littleWindowHotKey" { (NSApp.delegate as? AppDelegate)?.applyLittleWindowHotKey() }
                 if key.hasPrefix("terminal") { onTerminalSettingsChanged?() }
                 if key == "agentControlEnabled" { context?.agentControl.setEnabled(value == "true") }
-                if key == AgentControl.agentsProfileKey {
-                    if let id = UUID(uuidString: value) { engineFactory?.agentsProfileId = id }
-                    await publishAgentClients()
-                }
                 publishSettings(using: store)
                 if Self.filterListKeys.contains(key) { await updateFilterLists() }
             }
@@ -392,6 +389,9 @@ final class SettingsBridgeHandler: BridgeHandler {
         case "setControlTabOrder":
             KeyboardShortcuts.setControlTabOrder(recent: message.string("order") == "recent", store: store)
             publishShortcuts()
+
+        case "closeBackgroundTab":
+            if let id = message.uuid("id") { try? context?.agentControl.closeBackgroundTab(id: id) }
 
         case "getAgentActivity":
             context?.agentControl.publishActivity(resend: true)

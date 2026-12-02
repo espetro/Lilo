@@ -601,11 +601,6 @@
         "description": "Parla con Claude Code, Codex, Gemini e altri agenti in una scheda, con i tuoi abbonamenti.",
         "keywords": "agente ia acp chat conversazione chiedi claude codex gemini copilot"
       },
-      "agentProfile": {
-        "title": "Profilo degli agenti",
-        "description": "Gli agenti lavorano nel profilo scelto: con il proprio spazio, cookie e cronologia, separati dai tuoi.",
-        "keywords": "profilo agente spazio cookie predefinito"
-      },
       "agentConversationPlacement": {
         "title": "Posizione delle conversazioni",
         "description": "Dove appare una conversazione avviata dalla barra Chiedi.",
@@ -935,6 +930,11 @@
     "spaces": "Spazi",
     "newSpace": "Nuovo spazio",
     "signedInAs": "{space}, accesso come {profile}"
+  },
+  "agentTabs": {
+    "background": "Schede degli agenti, in background",
+    "close": "Chiudi scheda",
+    "closeAll": "Chiudi tutte"
   },
   "sidebar": {
     "resize": "Larghezza della barra laterale",
@@ -1313,7 +1313,6 @@
     "notGranted": "Non consentito",
     "revoke": "Revoca",
     "revokeLabel": "Revoca {capability} a {name}",
-    "grantLabel": "Consenti {capability} per {name}",
     "settings": "Impostazioni",
     "folder": "Cartella del plugin",
     "process": "Processo",

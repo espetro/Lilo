@@ -601,11 +601,6 @@
         "description": "在标签页中与 Claude Code、Codex、Gemini 等智能体对话，使用你自己的订阅。",
         "keywords": "智能体 AI ACP 聊天 对话 询问 Claude Codex Gemini Copilot"
       },
-      "agentProfile": {
-        "title": "智能体配置文件",
-        "description": "智能体在所选配置文件中工作：使用专属的空间、Cookie 和历史记录，与你的互不相连。",
-        "keywords": "智能体 配置文件 空间 Cookie 默认"
-      },
       "agentConversationPlacement": {
         "title": "会话位置",
         "description": "从提问栏启动的会话显示的位置。",
@@ -935,6 +930,11 @@
     "spaces": "空间",
     "newSpace": "新建空间",
     "signedInAs": "{space}，已登录为 {profile}"
+  },
+  "agentTabs": {
+    "background": "智能体标签页，后台",
+    "close": "关闭标签页",
+    "closeAll": "全部关闭"
   },
   "sidebar": {
     "resize": "边栏宽度",
@@ -1313,7 +1313,6 @@
     "notGranted": "未允许",
     "revoke": "撤销",
     "revokeLabel": "撤销 {name} 的“{capability}”权限",
-    "grantLabel": "允许 {name} 的“{capability}”权限",
     "settings": "设置",
     "folder": "插件文件夹",
     "process": "进程",

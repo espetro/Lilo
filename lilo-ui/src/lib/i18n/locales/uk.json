@@ -601,11 +601,6 @@
         "description": "Спілкуйтеся з Claude Code, Codex, Gemini та іншими агентами у вкладці, з власними підписками.",
         "keywords": "агент ші ai acp чат розмова запитати claude codex gemini copilot"
       },
-      "agentProfile": {
-        "title": "Профіль агентів",
-        "description": "Агенти працюють у вибраному профілі: зі своїм простором, cookie та історією, окремо від ваших.",
-        "keywords": "профіль агент простір cookie типове"
-      },
       "agentConversationPlacement": {
         "title": "Розміщення бесід",
         "description": "Де з'являється бесіда, розпочата в рядку запиту.",
@@ -935,6 +930,11 @@
     "spaces": "Простори",
     "newSpace": "Новий простір",
     "signedInAs": "{space}, вхід як {profile}"
+  },
+  "agentTabs": {
+    "background": "Вкладки агентів, у фоновому режимі",
+    "close": "Закрити вкладку",
+    "closeAll": "Закрити всі"
   },
   "sidebar": {
     "resize": "Ширина бічної панелі",
@@ -1313,7 +1313,6 @@
     "notGranted": "Не дозволено",
     "revoke": "Відкликати",
     "revokeLabel": "Відкликати «{capability}» у «{name}»",
-    "grantLabel": "Дозволити «{capability}» для «{name}»",
     "settings": "Налаштування",
     "folder": "Тека плагіна",
     "process": "Процес",

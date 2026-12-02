@@ -601,11 +601,6 @@
         "description": "Claude Code、Codex、Gemini などのエージェントと、ご自身のサブスクリプションでタブ内で会話できます。",
         "keywords": "エージェント AI ACP チャット 会話 質問 Claude Codex Gemini Copilot"
       },
-      "agentProfile": {
-        "title": "エージェントのプロファイル",
-        "description": "エージェントは選択したプロファイルで動作します。専用のスペース・Cookie・履歴が使い分けられ、あなたのものとは分離されます。",
-        "keywords": "エージェント プロファイル スペース Cookie 既定"
-      },
       "agentConversationPlacement": {
         "title": "会話の表示場所",
         "description": "アスクバーから開始した会話の表示場所。",
@@ -935,6 +930,11 @@
     "spaces": "スペース",
     "newSpace": "新規スペース",
     "signedInAs": "{space}、{profile}としてサインイン"
+  },
+  "agentTabs": {
+    "background": "エージェントのタブ（バックグラウンド）",
+    "close": "タブを閉じる",
+    "closeAll": "すべて閉じる"
   },
   "sidebar": {
     "resize": "サイドバーの幅",
@@ -1313,7 +1313,6 @@
     "notGranted": "許可されていません",
     "revoke": "取り消す",
     "revokeLabel": "{name} の「{capability}」を取り消す",
-    "grantLabel": "{name} に「{capability}」を許可",
     "settings": "設定",
     "folder": "プラグインのフォルダ",
     "process": "プロセス",
