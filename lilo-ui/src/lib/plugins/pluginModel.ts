@@ -16,7 +16,7 @@ const CAPABILITY_LABEL_KEYS: Record<string, string> = {
 	"page:read": "plugins.capabilities.pageRead",
 	"page:act": "plugins.capabilities.pageAct",
 	"settings:store": "plugins.capabilities.settingsStore",
-	"ui:surface": "plugins.capabilities.uiSurface",
+	"panel:notch": "plugins.capabilities.panelNotch",
 	"files:plugin-dir": "plugins.capabilities.filesPluginDir",
 	"storage:kv": "plugins.capabilities.storageKV",
 };

@@ -1322,7 +1322,7 @@
       "pageRead": "读取页面内容",
       "pageAct": "对页面执行操作(先询问)",
       "settingsStore": "保存自己的设置",
-      "uiSurface": "显示自己的面板",
+      "panelNotch": "显示自己的面板",
       "filesPluginDir": "使用自己的文件夹",
       "storageKV": "存储键值数据"
     },
@@ -1344,7 +1344,16 @@
       "checksumMismatch": "校验和与归档不匹配。",
       "invalidPlugin": "这不是有效的 Lilo 插件。"
     },
-    "skillConflict": "技能名称已被使用"
+    "skillConflict": "技能名称已被使用",
+    "panelSlot": "面板位置",
+    "panelSlots": {
+      "address-left": "地址栏左侧",
+      "address-right": "地址栏右侧",
+      "sidebar-left": "侧边栏左侧",
+      "sidebar-right": "侧边栏右侧",
+      "footer": "底部"
+    },
+    "togglePanel": "切换 {name} 面板"
   },
   "commandBar": {
     "hintPeek": "预览",

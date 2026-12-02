@@ -890,6 +890,9 @@ export interface BridgeCommandPayloadMap {
 	restoreClosedTerminal: { index: number };
 	getKeepAwakeState: EmptyPayload;
 	getPlugins: EmptyPayload;
+	getPluginPanels: EmptyPayload;
+	setPluginPanelState: { pluginID: string; panelID: string; open?: boolean; slot?: BridgePluginPanelSlot };
+	pluginPanelAction: { pluginID: string; panelID: string; action: string; values: Record<string, string> };
 	setPluginEnabled: { id: string; enabled: boolean };
 	setPluginSetting: { id: string; name: string; value: BridgePluginSettingValue };
 	revokePluginCapability: { id: string; capability: string };
@@ -1290,6 +1293,8 @@ export interface BridgeEventPayloadMap {
 	keepAwakeChanged: BridgeKeepAwakeState;
 	/** Every plugin the host knows, rejected ones included, after any change. */
 	pluginsChanged: { plugins: BridgePluginRow[] };
+	/** Every visible notch panel, after the plugin or the user's slot/open choice changes. */
+	pluginPanelsChanged: { panels: BridgePluginPanelRow[] };
 	/** The outcome of one install action; `code` names a cataloged failure when `ok` is false. */
 	pluginInstallFinished: { action: "unpacked" | "url"; ok: boolean; pluginID?: string; code?: string; detail?: string };
 	/** The calendar event whose card shows, null when none does. */
@@ -1536,6 +1541,32 @@ export interface BridgePluginRow {
 	skillConflicts: string[];
 	/** The plugin's own support folder. */
 	supportDir: string;
+}
+
+export type BridgePluginPanelSlot = "address-left" | "address-right" | "sidebar-left" | "sidebar-right" | "footer";
+
+/** One declarative catalog node. The host validates the same shape before it reaches the chrome. */
+export interface BridgePluginCatalogNode {
+	type: "text" | "badge" | "row" | "column" | "button" | "input";
+	text?: string;
+	title?: string;
+	action?: string;
+	name?: string;
+	placeholder?: string;
+	value?: string;
+	children?: BridgePluginCatalogNode[];
+}
+
+/** One plugin-contributed notch panel and the user's own placement state. */
+export interface BridgePluginPanelRow {
+	id: string;
+	pluginID: string;
+	panelID: string;
+	title: string;
+	view: BridgePluginCatalogNode;
+	badge?: string;
+	open: boolean;
+	slot: BridgePluginPanelSlot;
 }
 
 export interface BridgeRunningApp {
