@@ -692,7 +692,7 @@ extension MainWindowController {
         // are these, so the panel's Stop reaches them. The handler retains the host through the router.
         // The launch refresh lets enabled plugins that hold `schedule` collect fires that landed while quit.
         let pluginHost = context.pluginHost(settingsStore: settingsStore)
-        bridgeRouter.register(handler: PluginsBridgeHandler(host: pluginHost, bridgeRouter: bridgeRouter))
+        bridgeRouter.register(handler: PluginsBridgeHandler(host: pluginHost, bridgeRouter: bridgeRouter, windowProvider: { [weak self] in self?.window }))
         Task { await pluginHost.refresh() }
 
         let downloadHandler = DownloadBridgeHandler(
