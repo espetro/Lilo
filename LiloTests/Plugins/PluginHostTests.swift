@@ -303,13 +303,13 @@ final class PluginHostTests: XCTestCase {
 
     private func writePanelStub() throws {
         let folder = userRoot.appendingPathComponent("stub")
+        let panels = folder.appendingPathComponent("panels", isDirectory: true)
+        try FileManager.default.createDirectory(at: panels, withIntermediateDirectories: true)
+        try #"{"type":"text","text":"Static tasks"}"#.write(to: panels.appendingPathComponent("tasks.json"), atomically: true, encoding: .utf8)
         try StubPlugin.write(at: folder, manifest: [
             "capabilities": ["panel:notch"],
             "contributes": ["panels": ["tasks": ["title": "Tasks"]]]
         ])
-        let panels = folder.appendingPathComponent("panels", isDirectory: true)
-        try FileManager.default.createDirectory(at: panels, withIntermediateDirectories: true)
-        try #"{"type":"text","text":"Static tasks"}"#.write(to: panels.appendingPathComponent("tasks.json"), atomically: true, encoding: .utf8)
     }
 
     func testPanelRowsUseTheStaticViewThenThePluginLivePatch() async throws {
@@ -480,7 +480,11 @@ final class PluginHostTests: XCTestCase {
 
     func testRowsReportMeasuredCostAndLastUse() async throws {
         let folder = userRoot.appendingPathComponent("stub")
+        let panel = folder.appendingPathComponent("panels/tasks.json")
+        try FileManager.default.createDirectory(at: panel.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try #"{"type":"text","text":"Open tasks"}"#.write(to: panel, atomically: true, encoding: .utf8)
         try StubPlugin.write(at: folder, manifest: [
+            "capabilities": ["panel:notch"],
             "contributes": [
                 "tools": [[
                     "name": "stub_ping", "description": "Stub tool",
@@ -489,9 +493,6 @@ final class PluginHostTests: XCTestCase {
                 "panels": ["tasks": ["title": "Tasks"]]
             ]
         ])
-        let panel = folder.appendingPathComponent("panels/tasks.json")
-        try FileManager.default.createDirectory(at: panel.deletingLastPathComponent(), withIntermediateDirectories: true)
-        try #"{"type":"text","text":"Open tasks"}"#.write(to: panel, atomically: true, encoding: .utf8)
         let (host, store, _) = try makeHost()
         await host.refresh()
 
@@ -514,16 +515,19 @@ final class PluginHostTests: XCTestCase {
         let folder = userRoot.appendingPathComponent(folderName, isDirectory: true)
         try StubPlugin.write(at: folder, manifest: ["id": id, "capabilities": capabilities])
         let script = folder.appendingPathComponent("bin/stub.sh")
-        try """
+        try #"""
         #!/bin/sh
         while IFS= read -r line; do
-            printf '%s\\n' "$line" >> "$(dirname "$0")/../received.log"
-            case "$line" in *'"method":"initialize"'*)
-                id=$(printf '%s' "$line" | sed -n 's/.*"id":\\([0-9][0-9]*\\).*/\\1/p')
-                printf '%s\\n' "{\"jsonrpc\":\"2.0\",\"id\":$id,\"result\":{\"protocolVersion\":1,\"tools\":[]}}" ;;
+            printf '%s\n' "$line" >> "$(dirname "$0")/../received.log"
+            method=$(printf '%s' "$line" | sed -n 's/.*"method":"\([^"]*\)".*/\1/p')
+            id=$(printf '%s' "$line" | sed -n 's/.*"id":\([0-9][0-9]*\).*/\1/p')
+            [ -n "$id" ] || continue
+            case "$method" in
+                initialize)
+                    printf '%s\n' "{\"jsonrpc\":\"2.0\",\"id\":$id,\"result\":{\"protocolVersion\":1,\"tools\":[]}}" ;;
             esac
         done
-        """.write(to: script, atomically: true, encoding: .utf8)
+        """#.write(to: script, atomically: true, encoding: .utf8)
         try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: script.path)
         return folder
     }
