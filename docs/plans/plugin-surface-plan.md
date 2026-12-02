@@ -1,153 +1,141 @@
 # Plugin surface plan
 
-Implementation plan for the app-level plugin architecture argued in [agent-plugin-research.md](agent-plugin-research.md): Lilo maintains a small agent-tooling core (tabs + page tools + consent + isolation + snapshots, serving workflows A and C), and everything orchestrator-shaped grows outward as **manifest + sidecar plugins** — JSON-RPC over stdio, any language, declarative UI, manager panel like the Extensions popover. Nothing here touches browser extensions (MV3/WKWebExtension); that surface stays as is.
+Implementation plan for the app-level plugin architecture argued in [agent-plugin-research.md](agent-plugin-research.md): Lilo maintains a small agent-tooling core (tabs + page tools + consent + isolation + snapshots, serving workflows A and C), and everything orchestrator-shaped grows outward as **manifest + sidecar plugins** — JSON-RPC over stdio, any language, declarative UI, manager panel like the Extensions popover. Nothing here touches browser extensions (MV3/WKWebExtension); that surface is separate and stays so.
 
-## What T3 Code contributes
+**Status: PRs 1–7 of the original plan are merged** (fork #176–#180, #185; offered upstream as #519–#522 and closed on direction — see §Direction). This revision replaces the original phasing with the post-discussion plan: the foundation is built, what follows is the ecosystem phase, and every decision below is locked unless marked open.
 
-Studied `pingdotgg/t3code` (2026-11-23). Takeaways, mapped to this plan:
+## Direction (2026-11-30, locked with the owner)
 
-1. **The adapter boundary is the whole trick.** T3's provider docs: "Orchestration and clients read capabilities, never provider names"; "Declare only what the provider actually supports… a capability left enabled that fails at runtime is a bug"; "never emulate what you don't have". Lilo's plugin manifest adopts this verbatim: a plugin declares capabilities and the host renders/honors exactly those; an unimplemented capability is a load-time rejection, not a runtime surprise. T3's rule that first-party drivers may get dedicated adapters while everything generic follows the spec strictly also maps: Lilo core stays spec-strict; per-harness quirks live in plugins (the connectors plugin), never in the host.
-2. **Contracts are the versioning unit.** T3: `packages/contracts` is "the typed wire boundary between independently versioned clients and servers". The plugin RPC gets the same treatment: one versioned JSON schema file (`bridge-schema/` already exists as Lilo's pattern for generated bridge contracts), plugins pin a `protocolVersion`, the host negotiates down.
-3. **Provider packages reach the host through one interface.** T3: provider packages import only `provider-core/server/*` and reach machine capabilities "through `ProviderHost` rather than `apps/server`". The plugin RPC surface is Lilo's `ProviderHost`: plugins can call only the declared host API, never the app's internals.
-4. **Folder-watched files beat a store/UI editor.** T3's Workflows (a Labs feature, off by default) are files in `~/.t3/workflows/` the server watches and hot-reloads, authored by an agent through a shipped `SKILL.md` — no registry, no in-app editor. This is the model for Lilo's plugins and the Automations plugin: a watched plugins folder, agent-authorable, agent-authored via a skill; the panel manages enable/disable and settings, not authoring.
-5. **Two tiers of automation.** T3 splits "one prompt on a timer" (ScheduledTaskService) from "multi-stage durable runs" (workflows, Effect-based, resumable steps, webhook/issue triggers, human `ask` with timeout). The Automations plugin should ship both tiers, with durability delegated to coordinate (research §7): timed single actions vs multi-step runs with an approval step, both as queue jobs.
-6. **MCP Apps exists as a standard.** T3 renders interactive tool-result apps per the [MCP Apps](https://github.com/modelcontextprotocol/ext-apps) standard (HTML in a sandboxed iframe, agent-emitted). Lilo's conversation surface should *accept* MCP Apps for interop (agents already emit it), while its own plugin UI capability stays the native catalog (research §5, A2UI-shaped) — accept the web standard, render natively where we own the surface.
-7. **Process isolation with deadlines.** T3 runs crash-prone native capabilities "in isolated child processes or workers with deadlines". Reinforces the sidecar choice and adds a rule: every plugin RPC call gets a deadline; a plugin that misses it gets killed and shown as stopped, never wedging the host.
-8. **Health probes stay passive.** T3: background status probes "must never open a session that starts MCP servers, runs hooks, or launches a login flow". The plugin host's enable/refresh path must not execute plugin code just to list it: read manifests, show badges, launch only on enable.
+Upstream closed the plugin stack as a non-goal: agents over MCP/ACP plus Chrome extensions are how upstream Lilo is extended, and a plugin host would be a third extension system. The fork takes the opposite position, stated precisely:
 
-### WebMCP: evaluated, and the WebKit position decides it
+- **Plugins are agent-built, user-customized software** — the DeepSeek Harness / Raycast / Obsidian model. Lilo provides the foundations; users and their agents author and manage the software on top. This opens workflows and disposable software owned by users, not maintained by Lilo.
+- **A Lilo plugin is the browser-side counterpart of a Claude Code plugin.** A Claude Code plugin extends a harness; a Lilo plugin extends a browser. Where the only way to give agents browser-specific capability today is to bake it into each harness (a Claude Code skill that drives Lilo's tool names), the plugin surface moves the executable half into the browser, written once, served to every harness over the same MCP tool surface.
+- **Three composable surfaces, one piece of software can span them.** Chrome extensions are web-scoped (the distribution channel for browser software, implemented here as a WebKit compat layer). Agents (MCP/ACP) are OS/FS-scoped and drive the browser as a tool. Plugins sit on top: they extend the chrome, hold browser-owned state, and can orchestrate both. Trust points downward only (plugin → extension, plugin → agent); never upward.
+- **The core team's payoff**: engine focus (WebKit today; the web engine may swap to Rust/CEF — the chrome stays Svelte + AppKit, GPUIX exploratory only) and agent-first browser, while the ecosystem grows the parts that are user-specific.
+- **Fork-first, door open.** The fork is the home of this surface. After phase 2, package the evidence (traction numbers, the capability list, the three-surface argument) into an upstream discussion — not a PR. Nothing in the plan depends on upstream accepting the direction.
 
-[WebMCP](https://webmachinelearning.github.io/webmcp/) (W3C Web ML CG draft, `document.modelContext.registerTool`, plus a declarative HTML-form API) is the page-side counterpart to MCP Apps: sites expose typed tools that browser agents call instead of actuating the DOM. Chrome runs an origin trial; **WebKit's position is oppose** ([standards-positions#670](https://github.com/WebKit/standards-positions/issues/670), closed June 2026), on grounds that matter directly to Lilo: agents are assistive technology and should drive a site as a user would; a parallel agent-facing tool layer makes "an agent is driving" separately addressable (the screen-reader-blocking problem, again, for agents); the intent descriptions are unverifiable; and the cross-origin, consent and fingerprinting analysis is still TODO.
+Standing rules carried from the research note: the two-plugin rule (a host capability is added only when two independent plugins need it), capabilities-not-trust, one consent choke point, lazy spawn (nothing runs when disabled), and the efficiency-first bar.
 
-Consequences for Lilo, in order of weight:
+## What exists (merged, on `develop`)
 
-1. **No engine-side implementation.** Lilo is built for the WebKit that ships with macOS and never builds on API only the fork has (AGENTS.md); there is no shipped-WebKit `modelContext` to build on, and WebKit's opposition means there will not be one soon. Implementing the API surface unilaterally would also put Lilo on the wrong side of its own engine's stated user model.
-2. **A PageWorld consumer shim is the only defensible move, and only if sites actually adopt.** If Chrome's origin trial makes `document.modelContext.registerTool` common, a `PageWorld` polyfill (the sanctioned page-world mechanism) can host the object sites call, forward registered tools into the MCP tool surface, and map the spec's own annotations onto Lilo's consent tiers — `readOnlyHint` → read, plain → reversible-write, `consequentialHint` → commit (asked each time). The page chose to expose the tools; consuming them makes an agent *more* like assistive tech reading declared semantics, not less, which answers WebKit's core objection from Lilo's side. It stays off the roadmap until adoption is measured, not announced — and it is a core tool-surface feature, **not** a plugin: it needs no manifest, no sidecar and no capability, just the gate.
-3. **Not a plugin-surface concern.** Site-provided tools enter through the same tool list as core tools with consent tiers; the plugin architecture is unaffected. The one interaction worth keeping: a plugin could later *filter or annotate* site tools per site (a Boost-like policy layer), but that is the skills/Boosts idea from harness-plan stage 7 wearing a plugin hat — same hold as there.
+| Piece | Where | Notes |
+|---|---|---|
+| Portable core | `Packages/LiloPluginKit` (~2.8k lines incl. tests) | AppKit-free: manifest, registry, ndjson JSON-RPC session (10 s deadline, lazy respawn), scheduler ports (coordinate adapter + clock fallback), secret-store ports, stub sidecar for tests |
+| Mac host | `Lilo/Plugins/` (~530 lines) | `PluginHost`: registry scan (user + bundled roots, user shadows bundled), one lazy session per enabled plugin, persisted enabled/grants/settings, Keychain secrets, FSEvents watched folders, tabs adapter, bridge handler |
+| Agent surface | `Lilo/Agent/AgentPluginTools.swift` | Plugin tools merged into `tools/list` with owner attribution; `commit`/`irreversible` tiers go through `askConsent` — no bypass, parity-tested. Reaches MCP clients and ACP conversations alike |
+| Manager panel | `lilo-ui/src/lib/plugins/` + Settings section | List, enable, per-capability grant toggles, declared settings (text/password/dropdown/toggle/number; password → Keychain), rejection reasons, stop process. First-frame cost ~0 (deferred store, `pluginCatalog.ts`) |
+| Bundled reference plugins | `Plugins/connectors`, `Plugins/automations` | Connectors: the harness catalog (`harnesses.json`) behind `detect`/`configure` tools — the extraction proof. Automations: timed tab runs with an `ask` approval step, agent-authored via its `SKILL.md` |
 
-Verdict: watch and measure, do not build. Revisit when a Lilo-relevant site in the agent fixtures ships `modelContext` tools in practice, or when WebKit's alternative framing (agents via shared HTML/ARIA semantics) produces something concrete to align with.
+Manifest: `lilo-plugin.json`, strict load-time validation (unknown key/capability rejects with a panel-visible reason). Capabilities today: `tabs:read`, `tabs:open`, `page:read`, `page:act`, `schedule`, `settings:store`, `ui:surface` (declared, unimplemented), `files:plugin-dir`.
 
+Known-fixed hardening: the wire escapes `/` bug (encode with `.withoutEscapingSlashes`), first-frame budget ratchet from the panel store, XCTest autoclosure awaits in plugin tests.
+
+## Locked decisions
+
+1. **Everything is a plugin, community-first.** The TODO list and shared memory are **community plugins in a separate repo** (e.g. `espetro/lilo-plugins`), never built in; a skill distiller belongs there too if a concrete need ever justifies it. Core ships only generic capabilities; the bundled Connectors/Automations plugins stay as reference implementations. If a flagship plugin cannot be built on the surface, the capability — not the feature — moves into core.
+2. **`lilo-plugin.json` stays native.** No Claude Code layout compatibility. But the portable part adopts the open Agent Skills convention verbatim: `skills/<name>/SKILL.md` inside a plugin is the same file format the whole industry reads.
+3. **Skill distribution through `~/.agents/skills`.** The neutral standard (Codex reads it at USER scope and follows symlinks; Cursor, Gemini CLI, Copilot and Windsurf read it; Claude Code lags with `.claude/skills/` — its users copy or symlink). On plugin enable, the host symlinks each `skills/<name>/` folder to `~/.agents/skills/<name>--<plugin-shortname>`; on disable, removes only the symlinks it created. Existing skills are user-owned whether a person, orca, or another tool put them there: never overwrite or delete them, and show a conflict badge if a namespaced symlink still collides. **Noted, do not ship yet** — lands with the skills phase.
+4. **Panels are a chrome-owned notch layer.** A Svelte component in lilo-ui rendered above the webview (the chrome layer PiP/cursor already live in), deferred-loaded on first toggle. Anchor slots the user picks: left/right stubs beside the address field, the footer zone next to the Agent button, sidebar edges. Collapsed to icon, expanding to a floating card. Slots are user-owned real estate: persist the user's per-plugin slot choice, do no automatic arbitration, and show a small stacked indicator when several panels share a slot. Declarative catalog only in v1 (Text, Row/Column, Button, Input, Badge; Table/Chart when a second plugin needs them) — plugin-authored HTML stays out of the chrome until a sandboxed, engine-independent web layer exists. Catalog data renders identically under any chrome implementation, which is what keeps the panel design engine-swap-proof.
+5. **No OS/FS capabilities and no sandboxing.** A plugin that needs OS reach either delegates (drive an agent or a coordinate job — capability as delegation) or does the work in its own sidecar, which is a normal process. Documented, not sandboxed — the same posture as ACP custom agents and as Raycast/Obsidian. Trust copy says so plainly: "what the plugin runs, it runs as you"; capability grants gate what the plugin does *inside Lilo*, nothing else. Revisit sandboxing only if a store/registry ever ships.
+6. **Trust points downward only.** Plugin → agent (drive sessions) and plugin → extension (read, later curate with consent) are allowed seams. Extension → plugin and agent-into-plugin-internals are not built.
+7. **Context cost is a purchase criterion.** The manager shows, per plugin: tool schema bytes (measured baseline: 35 tools ≈ 8.9k tokens/turn), resident processes, first-frame contribution, and last-used time. The Claude Code "Not used recently" pattern, applied with numbers.
+8. **Marketplace = a native `catalog.json` in a git repo**, shaped like the ACP agent registry rather than Claude Code's `marketplace.json`. Reuse the `ACPAgentCatalog` machinery — registry fetch, SHA-256 checks, pinned installs — pointed at a plugin index whose entries carry capabilities, entry, checksum, and measured context-cost bytes. No hosted store, no signing infra, no moderation.
+9. **Chrome stability.** The chrome stays Svelte + AppKit; the *web engine* is what may change (Rust/CEF exploration). Plugin contracts must outlive the swap: the protocol is already engine-agnostic (versioned ndjson JSON-RPC over stdio); capability meanings are defined over tabs/pages/actions/consent, not WebKit types; the tab adapter is the only engine-aware component. If the engine goes CEF, the extension compat layer and tab adapter are rewritten; plugins, panels and the chrome do not notice.
+
+## The three-surface interaction model
+
+| Composition | Mechanism | Status |
+|---|---|---|
+| Agent → plugin tools | Claude Code (or any MCP client / ACP conversation) calls a plugin's contributed tool; consent gate applies as for core tools | **Shipped** |
+| Plugin → schedule/tabs | `schedule` capability arms coordinate-backed or in-process timers; fires wake the sidecar; `tabs.open` loads in background | **Shipped** |
+| Plugin → OS/FS | Delegation to coordinate/agents, or the sidecar's own process (self-owned) | Design stance, nothing to build |
+| Plugin → agent session | A plugin drives an ACP conversation or a harness job (e.g. a TODO item that spawns a run) | Phase 4 candidate; only on demonstrated need |
+| Plugin → extensions | `extensions:read` (what's installed, what it may coordinate with); install-with-consent later | Phase 4 candidate; never downward |
+| Extension → plugin | Not built | Deliberate |
+| Plugin ↔ skills | Plugin's `skills/` symlinked into `~/.agents/skills`; any harness discovers them through the standard scan | Phase 1 |
+
+A plugin skill must degrade gracefully when Lilo is not running or the plugin is disabled: its SKILL.md states "requires Lilo with \<plugin\> enabled; the tools appear on the lilo-mcp surface when it is," and the agent reports unavailability rather than improvising. Same progressive disclosure as the standard: name + description always in context, body on demand.
+
+## Directory shape (locked)
 
 ```
-Settings → Plugins (panel)
-   │  list from two folders, enable/disable, per-plugin settings (declared), kill
-   ▼
-PluginHost (Swift, Lilo/App or Lilo/Plugins)
-   │  scans, validates manifests, spawns/kills sidecars, routes JSON-RPC,
-   │  enforces capabilities, one deadline per call
-   ▼
-plugin process (any language)  ◄── stdio JSON-RPC (Lilo Plugin Protocol v1)
-   ▲  host→plugin: initialize, tool calls, settings changes, schedule fire
-   │  plugin→host: ready, tool result, ui:surface update, store get/set, log
-   ▼
-Host capabilities (the only APIs a plugin can reach)
-   tabs:read · tabs:open · page:read · page:act (consent-gated) · schedule ·
-   settings:store (per-plugin, Keychain-backed for type=password) · ui:surface ·
-   files:plugin-dir (the plugin's own support folder)
+lilo-plugin.json          manifest: capabilities, tools, settings, panels (Lilo-native, strict)
+bin/<sidecar>             runtime; spawns on first call, idle-exits
+skills/<name>/SKILL.md    open Agent Skills standard; symlinked to ~/.agents/skills/<name>--<plugin-shortname> on enable
+panels/*                  declarative catalog views for the notch layer (phase 2)
 ```
 
-Placement per the [placement rule](../ARCHITECTURE.md#placement-rule): `Lilo/Plugins/` for host + manifest + RPC + panel models; UI in `lilo-ui/src/lib/plugins/` + a Settings section; tests mirror. A feature folder over ~500 lines gets subfolders (`Lilo/Plugins/Protocol`).
+## Phasing — traction-gated
 
-### Manifest (`lilo-plugin.json`, at a plugin folder's root)
+Each phase adds the minimum capability set that makes one named user paint possible, and the next phase is bought by measured usage of the previous one (installs, unprompted tool calls, a second plugin needing the capability — the two-plugin rule applied to traction, not just design).
 
-```jsonc
-{
-  "schemaVersion": 1,
-  "protocolVersion": 1,
-  "id": "com.example.automations",       // reverse-DNS, unique
-  "title": "Automations",
-  "version": "1.2.0",
-  "entry": "bin/automations",            // executable, cwd = plugin folder
-  "capabilities": ["schedule", "tabs:read", "settings:store"],
-  "contributes": {
-    "tools": [                           // merged into the agent tool surface when enabled
-      { "name": "schedule_tab_check", "description": "…",
-        "inputSchema": { /* JSON Schema */ }, "consent": "reversible-write" }
-    ],
-    "settings": [                        // rendered by the panel; the plugin never draws UI
-      { "name": "interval", "type": "dropdown", "title": "Check every",
-        "options": ["15m", "1h", "1d"], "default": "1h" },
-      { "name": "token", "type": "password", "title": "API token", "required": true }
-    ]
-  }
-}
-```
+### Phase 0 — the door
 
-Validation is strict and load-time: unknown capability → rejected with the reason shown in the panel; unknown schema key → rejected; `entry` not executable → shown, plugin not started. T3's "declare only what you support" rule, enforced.
+*Paint: "I install and try a community plugin, like loading an unpacked Chrome extension."*
 
-### Protocol (Lilo Plugin Protocol v1)
+Sequencing: merge the three small upstream security fixes first (`c9bb4a5a`, `664f1825`, `a894abad`), then start phase 0. Defer the broad upstream merge until phase 1 has landed so the plugin-stack conflict is paid once, not twice.
 
-ndjson JSON-RPC 2.0 over the sidecar's stdio, the same framing the MCP socket and ACP already use. Handshake mirrors ACP's: host sends `initialize` (protocol version, locale, enabled capabilities actually granted); plugin replies `ready` with its tool list; only then does the host register its contributions. Calls in both directions carry an id and a deadline (default 10 s; `schedule` fires may run long and are async notifications instead). One plugin process per enabled plugin; it may exit when idle and be re-spawned on demand — the host treats a dead sidecar as "not running", never as an error.
+- Manager UX: **Load unpacked** (folder picker), **Install from URL** (git/tarball, checksum-verified when the source supplies a digest), per-plugin **Reload** (the fingerprint-diff rescan already detects changes — expose it), developer badge for user-root plugins.
+- Installs land disabled in a review state. Enabling requires the same kind of approval check Lilo and Chrome extensions already use: capabilities in plain language, what runs as you, entry binary type, and any requested settings or secrets. A checksum proves integrity against its source, not trustworthiness; the approval act is the trust decision while no registry exists.
+- Ecosystem: the catalog repo (`espetro/lilo-plugins`) with Connectors moved out of the bundle as its first entry.
+- *Gate:* a third-party plugin installed and used without touching the Lilo repo.
 
-### Capabilities and consent
+### Phase 1 — skills and state
 
-- Capabilities are grant-time: enabling a plugin shows its capability list once (like extension install prompts), revocable per capability in the panel.
-- `page:act` and any tool whose `consent` tier is `commit` or `irreversible` go through the existing `askConsent` choke point with the plugin's title as the client name. A plugin tool call is indistinguishable from a core tool call to the gate — no bypass exists.
-- The plugin's own process activity (files, network) is its own business, exactly as for ACP agents — Lilo gates only what crosses the host API. Documented, not sandboxed.
+*Paint: "agents share durable state, and a workflow I taught one harness is available to all of them."*
 
-### Manager panel (Settings → Plugins)
+- Core: `storage:kv` capability (per-plugin namespaced JSON store in the plugin's support dir, host-mediated, ~100 lines); wire-fuzz round-trip test (the slash-escaping bug class); `lilo-plugin validate` dev CLI (manifest + handshake + capability probe without enabling — formalizing the repo's StubPlugin into a shipped tool).
+- Core: skills symlink behavior (decision 3), and `contributes.skills` picked up by the registry.
+- Ecosystem: no new flagship plugin is committed in this phase. A Skill Distiller is explicitly YAGNI until a concrete user need exists; if that need appears, it lives in the community repo and drives the user's already-selected ACP agent rather than carrying model keys or provider configuration.
+- *Gate:* a plugin-distributed skill is discovered by an external harness (Codex via `~/.agents/skills`) and successfully directs that harness to the plugin's tools in Lilo.
 
-Mirrors the Extensions popover: rows with icon, title, version, enable toggle, capability summary; an entry per plugin rendering its contributed `settings` (the panel already has form primitives from agents-settings work); "Show in Finder" (plugins are folders), "Stop process" for a running one, and the rejection reason for an invalid manifest. Managed-policy note: a locked `disabledPluginIds` list is possible later via the same pattern T3 uses; not in v1.
+### Phase 2 — the notch panel
 
-Distribution is folders only in v1: `~/Library/Application Support/Lilo/Plugins/` (user) and `Plugins/` next to the app's support folder (bundled, for first-party dogfood plugins). No registry, no store, no code signing beyond macOS's own quarantine. A curated list stays a maybe (research §2.2).
+*Paint: "see and manage what my agents are doing, in the browser, without leaving the page."*
 
-## Delivery plan
+- Core: `panel:notch` chrome layer, slot picker, declarative catalog renderer v1 (Text, Row/Column, Button, Input, Badge); manifest `contributes.panels`.
+- Ecosystem: **TODO plugin** — deliberately small, the Lilo equivalent of the DeepSeek harness pomodoro example: one shared list, simple CRUD management and display, no project scoping, tags, private lists, or locking machinery. The sidecar owns the list over `storage:kv`; tools `todo_list/add/update/complete` (`reversible-write`); notch panel with open-count badge. Have an agent author it against `lilo-plugin validate` and the stub tests, using the rough edges it hits as dev-UX findings. Proves panel + kv + agent tools in one artifact.
+- *Gate:* the panel is used daily AND a second plugin wants panels. If the TODO panel cannot be built as a plugin, `storage:kv`/panel move to core; if nobody keeps the panel open, the notch layer pauses before more catalog components get built.
 
-One PR per row, Conventional Commits, each with `make check` in session and scope-gated `make validate` at the end. Swift tests that drive a real sidecar use a bundled stub plugin (a small compiled binary or a `#!/bin/sh` + Python-free script — the test must not require Node/Python on CI: a `sh` script speaking ndjson suffices).
+### Phase 3 — memory
 
-| # | PR | Contents | Size |
-|---|---|---|---|
-| 1 | `feat(plugins): manifest model and loader` | `PluginManifest` (Codable + strict validation), folder scan of both roots, `PluginRegistry` with change detection, `PluginHost` spawn/kill/deadline over stdio JSON-RPC (handshake only), settings storage for enabled-state and grants | ~700 Swift + tests |
-| 2 | `feat(plugins): manager panel` | Settings → Plugins section (list, toggle, grants sheet, per-plugin settings rendered from the manifest, rejection reasons), locale keys in all catalogs, captures for the PR | ~400 UI |
-| 3 | `feat(plugins): host capabilities for tabs and settings` | `tabs:read`, `tabs:open`, `settings:store` (password → Keychain), `files:plugin-dir`; protocol schemas under `bridge-schema/` if generated, else hand-kept and parity-tested | ~300 |
-| 4 | `feat(plugins): plugin tools in the agent surface` | `contributes.tools` merged into the MCP tool list with owner badge, consent tier wiring through `askConsent`, action-log attribution `plugin:<id>` | ~300 |
-| 5 | `feat(plugins): connectors plugin (first dogfood)` | Move `HarnessDefinition` rows into a bundled connectors plugin (`detect` + `configure` tools over the RPC), Swift keeps only "install MCP server" for the case where the plugin is disabled. Deleting ~60 lines of core in the same PR as the plugin lands is the extraction proof | plugin + ~-40 core |
-| 6 | `feat(plugins): schedule capability via coordinate` | `schedule` capability: plugin shim enqueueing coordinate jobs (`coordinate enqueue` present → durable; absent → in-sidecar timer), job fire calls back over RPC; Automations plugin: timed single actions + multi-step runs with an `ask` approval step, authored as watched files, ship an `SKILL.md` teaching agents to author them (T3's t3-workflows pattern) | ~500, mostly in the plugin |
-| 7 | `feat(plugins): ui:surface` | A2UI-shaped native catalog (Text, Row/Column, Button, Input, Select, Card, Table, Chart) rendered in a plugin panel page; actions round-trip as RPC calls; Svelte implementation can lean on json-render's catalog model. Accept MCP Apps in conversations separately (its own discussion) | ~600 UI, held until 1–6 prove the surface |
+*Paint: "my agents remember me across sessions and surfaces."*
 
-### PR 6 as built
+- Core: `hooks:session` capability (conversation lifecycle events: commit, start, end — fired over RPC, no polling). Default payloads carry ledger-grade ids and counts only. A separate high-trust `memory:transcript` capability makes the commit event additionally hand the plugin a path to the committed conversation journal — file handoff, not inline payload — with grant copy in plain words: "read your conversations when they end."
+- Ecosystem: **Memory plugin** — Markdown store in its support dir, L0 summary sidecars for cheap retrieval (OpenViking-shaped: memory as readable files, not an embedding black box); semantic retrieval only if demanded, and then it is the plugin's sidecar problem (a compiled helper), not the host's. Cross-surface by construction: MCP clients and ACP conversations reach the same memory.
+- *Gate:* memory read/write calls appear unprompted in the action log.
 
-- **Fire path.** `schedule.set {id, delay}` / `schedule.cancel {id}` (plugin to host, gated by the `schedule` grant) arm a `PluginScheduler`. With `coordinate` on the PATH (or in `~/.local/bin`, `/opt/homebrew/bin`, `/usr/local/bin`; detected by file check, never by running it) the adapter enqueues `coordinate enqueue --run-at <delay>s --repo "" -- sh -c 'mkdir -p "$1" && : > "$1/$2"' ...`: the job's whole body is dropping a marker file in `Plugin Support/<id>/spool/fired`. The host watches that folder (one kqueue source, nothing while idle) and, at launch, delivers markers left while Lilo was quit. A fire is `session.start()` plus a `schedule.fire {id}` notification: no deadline, delivered at least once, so the plugin dedupes. If `enqueue` fails (a coordinate older than `--run-at`, a broken install) or coordinate is absent, the in-process timer adapter takes the job: not durable, never dropped silently.
-- **Watched files.** A plugin holding `schedule` gets `files.changed` when anything under `Plugin Support/<id>/watched/` changes (FSEvents, 0.5 s coalescing) and once at launch. No polling anywhere; the Automations sidecar exits after 2 s idle.
-- **Capability seam.** `PluginHost.methodHandlers` maps a plugin-to-host method to the capability that gates it. PR 3 registers `tabs.list` / `tabs.open` there; the approval prompt behind `ask` is registered later. Until then the Automations plugin gets `methodNotFound` and stops the run with `failed at step N`, never a hang.
+### Phase 4 — composition seams and the ROI panel
 
-Not planned in v1, recorded so they are decisions and not drift: a registry or store; swappable/inline UI catalogs; scheduling inside Lilo core; plugin-defined themes; per-plugin permission modes beyond the consent tiers.
+*Paint, chosen by what phases 1–3 usage actually points at:*
+
+- Plugin → agent session driving (a TODO item that spawns an agent run) — the highest-value seam, the highest trust cost, decided against real use.
+- `extensions:read` and consent-gated extension curation.
+- Per-plugin context-cost + last-used readout in the manager (decision 7) — cheap, and it becomes the ecosystem's quality signal.
+- Scoped `fs:` capability only if a second plugin demands the same one.
+
+## What moves out of core, and what never does
+
+| Core today | Verdict |
+|---|---|
+| `HarnessDefinition` rows | Moved (Connectors plugin) |
+| `AgentFlows` | Split: replay execution stays core (consent gate, action log, delta must behave identically); list/edit/share/inspect is plugin material (`flows:read` + a flows plugin) |
+| `AgentActionLog`, `AgentRunLedger` | Stay core — the audit spine behind consent. Never plugin-owned |
+| ACP agent catalog/installer | Candidate, late: harness-shaped (fetch, checksum, install, probe) but load-bearing for conversations |
+| Checkpoints/worktrees | Candidate, late: the journal format could become a plugin contract; restore UI stays core |
+| Agent settings wizards | Candidate: pure orchestrator UI |
+| Cockpit / Agents Space UI | Stays core, but rebuilt over the panel surface when it exists |
+| Engine, extension compat, chrome, consent, Spaces, privacy | Stay core forever — the product |
+
+Pattern: **engine and audit stay; orchestration moves.**
 
 ## Verification
 
-- `PluginHostTests`: handshake, deadline kill, capability rejection, idle respawn, tool routing — against the bundled stub plugin, no external runtimes.
-- Panel tests in `lilo-ui`: enable/disable state, settings render per manifest types, rejection reasons.
-- Consent parity test: a plugin tool with tier `commit` produces an identical gate interaction to a core tool (the no-bypass guarantee).
-- The connectors PR (5) is measured like any extraction: lines of harness knowledge left in core (target: only the disabled-fallback path), and first-run still configures Claude Code end to end.
-- Baseline before PR 1: last 90 days of commits tagged (B)-only vs core-tool-surface (research §4's measurement), so the surface's effect on (B) pressure is a number, not a feel.
+- Existing: `PluginCoreTests` (manifest, registry, session, schedulers, host API gating), `PluginHostTests` (grants, lifecycle, fire delivery), UI store/panel specs, e2e plugin specs, consent parity (a plugin `commit` tool produces an identical gate interaction to a core tool).
+- Added per phase: wire-fuzz round-trip property test (phase 1); namespaced symlink create/remove on enable/disable, including collisions with pre-existing user skills and proof that foreign skills are never overwritten (phase 1); panel first-frame bytes stay inside the budget ratchet with a panel enabled (phase 2); `hooks:session` delivery observed at the sidecar, ledger-grade without the transcript grant and journal-path-only with it (phase 3).
+- Every phase's extraction or capability is measured like the connectors PR was: lines left in core, and the end-to-end user flow still working.
 
-## Open questions
+## Open questions (decisions, not drift)
 
-0. **How much of this builds off-macOS?** (Dispatchable to a VPS.) The split, audited against current imports:
-
-   - **AppKit-free today:** the plugin host's entire substance — manifest decoding, folder scan, stdio JSON-RPC, deadlines, capability enforcement, settings storage. `AgentMCP`, `ACPConnection`, `HarnessDefinition`, `AgentFlows` import only Foundation/os. The protocol schemas and the Automations/connectors plugin sidecars (any language, plain sh in tests) are platform-neutral by construction.
-   - **macOS-bound by nature:** WebKit-dependent tool execution (`AgentTools` imports WebKit; native input, screenshots), `@MainActor` tool dispatch (Swift concurrency on Linux is usable but Lilo targets macOS 26 only — `Package.swift` has no Linux platform), and everything UI. CI cannot run Linux Swift tests for app code as the project stands.
-   - **What this means for dispatch:** plan work as three lanes. (1) A `Lilo/Plugins/Protocol`-first build order — PRs 1, 3 and 6's queue logic are AppKit-free and testable on Linux *if* they live in a Swift package with `Foundation`-only deps and their tests avoid `@MainActor` (use plain actors; the host spawns processes — `Process`/`DispatchIO` are portable). This lane is VPS-dispatchable today. (2) The panel (PR 2) and `ui:surface` (PR 7) are Svelte/TS in `lilo-ui/` — UI logic, schemas and parity tests run anywhere via `make ui-lint ui-test`; only the capture steps need a Mac. This lane is also dispatchable. (3) The consent wiring and tool-surface merge (PR 4) and the connectors extraction (PR 5) touch `@MainActor`/WebKit code — those stay local (or CI macOS shards via `make ci-swift`). Practical rule when writing PR 1: keep `PluginHost` in a `// MARK: - portable` section with no `import AppKit`, enforce it with a lint/test that greps the file's imports, and the dispatchable share stays dispatchable as the code grows.
-
-0a. **Keeping it AppKit-free by construction, not by discipline.** A grep rule guards imports; patterns can make the boundary self-enforcing and the portable part *unit-testable anywhere*, macOS or VPS. The honest constraint first: SwiftNIO-grade portability is not the goal — even "portable" Swift here still needs macOS CI to run, because Lilo builds only for macOS 26 and its tests open windows. The realistic target is **two tiers**: (a) truly dispatchable — a `LiloPluginKit` Swift package (`Foundation` only, own tests, runs on Linux CI and on a VPS via `swift test`); (b) mac-only but headless — app-target code with no AppKit/UI imports that runs under `make swift-test` off the UI path. The plan adopts (a) and keeps (b) as the default for app-target plugin code.
-
-   Patterns, chosen to earn their keep under AGENTS.md's no-single-use-protocol rule — each boundary below gets two real implementations on day one, which is what justifies it:
-
-   | Boundary | Pattern | Portable side (protocol) | First real adapter | Second adapter |
-   |---|---|---|---|---|
-   | Process transport | port | `PluginTransport` (spawn, read/write ndjson, kill, deadline) | stdio/`Process` adapter (Linux OK) | in-process stub adapter for tests — the same stub the parity tests use |
-   | Scheduling | port | `PluginScheduler` (arm, cancel, fire) | coordinate enqueue adapter | in-process timer adapter (also the coordinate-absent fallback from PR 6) |
-   | Secrets | port | `PluginSecretStore` (get/set/delete) | Keychain adapter (macOS) | settings-file adapter (tests, Linux) |
-   | Capability targets | adapter closures, not a protocol | host passes `tabs:open`, `settings:store` … as `Sendable` closures the host resolves | real ones (WebKit, panel) | test closures capturing calls |
-
-   What is deliberately **not** abstracted: WebKit tab execution and the consent UI. The harness plan already rejected ports/adapters for the engine ("outbound ports would have one implementation each, which AGENTS.md forbids") — that verdict stands. The plugin host touches WebKit only through the capability closures above, so WebKit never appears in the portable package.
-
-   Shape: `LiloPluginKit` — package target `PluginCore` (manifest, registry, JSON-RPC framing, `PluginTransport` + `PluginScheduler` + `PluginSecretStore` protocols, an in-memory clock for deterministic deadline tests), plus `TestingSupport` (the stub sidecar script + stub adapters, shared by app tests and PR parity tests). The app target (`Lilo/Plugins/`) holds only the adapters (Keychain, coordinate, capability closures) and the wiring into `AgentTools`/settings — a few hundred lines, all mac-lane. This follows the existing `bridge-schema` precedent of a separate versioned contract surface, and tests in the package need no windows, so they fit the VPS dispatch lane directly (`swift test` in the package, no `LILO_LOCAL_UI_TESTS`).
-
-   Revised PR mapping: PR 1 splits into 1a (`LiloPluginKit`: core + stub adapters, package tests — dispatchable) and 1b (app adapters + registry wiring — mac lane); PR 3's settings capability splits the same way; PR 6's scheduler port lands with 1a so the Automations plugin's queue logic is testable headlessly. Net extra cost: one Package + the closure indirection, roughly +80 lines over the monolith shape; the payoff is the portable lane is enforced by the compiler's import graph, not by grep.
-
-
-
-1. **Generate the protocol types?** `bridge-schema/` + `make bridge-gen` exists for the extension bridge; plugin protocol schemas could ride the same generator or stay hand-written with a parity test. Decide at PR 3 by the size of the type surface.
-2. **Do plugin tools appear to workflow (A) harnesses too?** They enter the same MCP tool list, so yes by default — but a plugin's tools reaching an external Claude Code session should probably require the same grant the in-app surface uses. Default: yes, same grants; revisit if a plugin wants app-only visibility.
-3. **Bundled plugins ship inside the app or beside it?** Inside means code-signed and versioned with Lilo (simpler); beside means the folder is user-editable from day one. Lean inside for the connectors plugin, beside for Automations; decide at PR 5.
+1. **Plugin tool visibility per surface.** Plugin tools enter the shared MCP list, so external harnesses see them by default. Keep per-plugin visibility knobs (in-Lilo only / external only) from day one, or add when a plugin wants them? Default: add when wanted.
+2. **Plugin web views in panels.** Catalog-only until it suffocates; the escalation path (sandboxed plugin web layer) is a phase-4+ decision against real plugin UIs.
