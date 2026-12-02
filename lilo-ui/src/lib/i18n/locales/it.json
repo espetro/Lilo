@@ -1324,7 +1324,9 @@
       "settingsStore": "Salvare le proprie impostazioni",
       "panelNotch": "Mostrare un proprio pannello",
       "filesPluginDir": "Usare la propria cartella",
-      "storageKV": "Memorizzare dati chiave-valore"
+      "storageKV": "Memorizzare dati chiave-valore",
+      "hooksSession": "Sapere quando le conversazioni degli agenti iniziano, finiscono e vengono salvate",
+      "memoryTranscript": "Leggere le tue conversazioni quando terminano"
     },
     "loadUnpacked": "Carica plugin non pacchettizzato…",
     "installURL": "Installa da URL…",

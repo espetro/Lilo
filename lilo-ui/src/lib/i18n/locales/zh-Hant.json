@@ -1324,7 +1324,9 @@
       "settingsStore": "儲存自己的設定",
       "panelNotch": "顯示自己的面板",
       "filesPluginDir": "使用自己的資料夾",
-      "storageKV": "儲存鍵值資料"
+      "storageKV": "儲存鍵值資料",
+      "hooksSession": "了解代理對話何時開始、結束和儲存",
+      "memoryTranscript": "在對話結束後讀取它們"
     },
     "loadUnpacked": "載入未封裝的外掛…",
     "installURL": "從 URL 安裝…",
