@@ -1,0 +1,115 @@
+<script lang="ts">
+  import { reportInteractiveZone } from "../../lib/actions/interactiveZone";
+  import { t } from "../../lib/i18n/state.svelte";
+  import { PANEL_SLOTS, type PluginPanelRow } from "../../lib/plugins/panelModel";
+  import { pluginPanelAction, setPluginPanelOpen, setPluginPanelSlot } from "../../stores/pluginPanels.svelte";
+  import type { BridgePluginPanelSlot } from "../../lib/bridge/protocol";
+  import Icon from "../ui/Icon.svelte";
+  import PluginCatalogNode from "./PluginCatalogNode.svelte";
+
+  interface Props {
+    panel: PluginPanelRow;
+    slot: BridgePluginPanelSlot;
+  }
+
+  let { panel, slot }: Props = $props();
+  let inputValues = $state<Record<string, Record<string, string>>>({});
+  const values = $derived(inputValues[panel.id] ?? {});
+
+  function input(name: string, value: string): void {
+    inputValues = { ...inputValues, [panel.id]: { ...values, [name]: value } };
+  }
+
+  function action(name: string): void {
+    pluginPanelAction(panel, name, values);
+  }
+
+  function chooseSlot(event: Event): void {
+    setPluginPanelSlot(panel, (event.currentTarget as HTMLSelectElement).value as BridgePluginPanelSlot);
+  }
+</script>
+
+<div class={`panel-card float-surface pos-${slot}`} role="dialog" aria-label={panel.title} use:reportInteractiveZone={{ id: `plugin-panel-${panel.id}` }}>
+  <div class="panel-header">
+    <strong>{panel.title}</strong>
+    <select aria-label={t("plugins.panelSlot")} value={panel.slot} onchange={chooseSlot}>
+      {#each PANEL_SLOTS as slot (slot)}
+        <option value={slot}>{t(`plugins.panelSlots.${slot}`)}</option>
+      {/each}
+    </select>
+    <button class="close" type="button" aria-label={t("common.close")} onclick={() => setPluginPanelOpen(panel, false)}>
+      <Icon name="close" size={12} />
+    </button>
+  </div>
+  <div class="panel-body">
+    <PluginCatalogNode node={panel.view} {values} onaction={action} oninput={input} />
+  </div>
+</div>
+
+<style>
+  .panel-card {
+    position: absolute;
+    z-index: 4;
+    width: min(320px, calc(100vw - 32px));
+    max-height: min(480px, calc(100vh - 80px));
+    display: grid;
+    grid-template-rows: auto minmax(0, 1fr);
+    overflow: hidden;
+  }
+
+  .pos-footer { bottom: 40px; right: 0; }
+  .pos-address-left { top: 40px; left: 0; }
+  .pos-address-right { top: 40px; right: 0; }
+  .pos-sidebar-left { top: 0; left: 40px; }
+  .pos-sidebar-right { top: 0; right: 40px; }
+
+  .panel-header {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    align-items: center;
+    gap: var(--space-8);
+    padding: var(--space-8) var(--space-10);
+    border-bottom: 1px solid var(--border);
+    color: var(--text-primary);
+    font-size: var(--font-size-sm);
+  }
+
+  .panel-header strong {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .panel-header select {
+    max-width: 112px;
+    border: 0;
+    background: transparent;
+    color: var(--text-muted);
+    font: inherit;
+    font-size: var(--font-size-xs);
+  }
+
+  .close {
+    display: grid;
+    place-items: center;
+    width: 22px;
+    height: 22px;
+    border: 0;
+    border-radius: var(--radius-sm);
+    background: transparent;
+    color: var(--text-muted);
+    cursor: pointer;
+  }
+
+  .close:hover {
+    background: var(--bg-hover);
+    color: var(--text-primary);
+  }
+
+  .panel-body {
+    display: grid;
+    gap: var(--space-8);
+    padding: var(--space-10);
+    overflow: auto;
+  }
+</style>

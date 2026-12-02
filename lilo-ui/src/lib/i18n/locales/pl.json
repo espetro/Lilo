@@ -1322,7 +1322,7 @@
       "pageRead": "Odczyt treści stron",
       "pageAct": "Działanie na stronach (najpierw pyta)",
       "settingsStore": "Zapis własnych ustawień",
-      "uiSurface": "Pokazywanie własnego panelu",
+      "panelNotch": "Pokazywanie własnego panelu",
       "filesPluginDir": "Używanie własnego folderu",
       "storageKV": "Przechowywanie danych klucz-wartość"
     },
@@ -1344,7 +1344,16 @@
       "checksumMismatch": "Suma kontrolna nie zgadza się z archiwum.",
       "invalidPlugin": "To nie jest prawidłowa wtyczka Lilo."
     },
-    "skillConflict": "Nazwa umiejętności jest już używana"
+    "skillConflict": "Nazwa umiejętności jest już używana",
+    "panelSlot": "Pozycja panelu",
+    "panelSlots": {
+      "address-left": "Pasek adresu po lewej",
+      "address-right": "Pasek adresu po prawej",
+      "sidebar-left": "Panel boczny po lewej",
+      "sidebar-right": "Panel boczny po prawej",
+      "footer": "Stopka"
+    },
+    "togglePanel": "Przełącz panel {name}"
   },
   "commandBar": {
     "hintPeek": "Podgląd",

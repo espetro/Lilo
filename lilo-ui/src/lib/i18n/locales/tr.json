@@ -1322,7 +1322,7 @@
       "pageRead": "Sayfa içeriğini oku",
       "pageAct": "Sayfalarda işlem yap (önce sorar)",
       "settingsStore": "Kendi ayarlarını sakla",
-      "uiSurface": "Kendi panelini göster",
+      "panelNotch": "Kendi panelini göster",
       "filesPluginDir": "Kendi klasörünü kullan",
       "storageKV": "Anahtar-değer verilerini sakla"
     },
@@ -1344,7 +1344,16 @@
       "checksumMismatch": "Sağlama toplamı arşivle eşleşmiyor.",
       "invalidPlugin": "Bu geçerli bir Lilo eklentisi değil."
     },
-    "skillConflict": "Beceri adı zaten kullanılıyor"
+    "skillConflict": "Beceri adı zaten kullanılıyor",
+    "panelSlot": "Panel konumu",
+    "panelSlots": {
+      "address-left": "Adres çubuğu sol",
+      "address-right": "Adres çubuğu sağ",
+      "sidebar-left": "Kenar çubuğu sol",
+      "sidebar-right": "Kenar çubuğu sağ",
+      "footer": "Alt bilgi"
+    },
+    "togglePanel": "{name} panelini aç/kapat"
   },
   "commandBar": {
     "hintPeek": "Önizle",

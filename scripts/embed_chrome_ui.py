@@ -9,17 +9,19 @@ output_path = os.path.join(root, "Lilo", "Generated", "ChromeUIAssets.swift")
 # Total-bundle budget: a runaway bundle fails the build in CI rather than silently bloating the
 # binary and slowing cold start.
 # Six locales fit the base budget, plus 20 KB for the community-plugin manager (measured at
-# 18.8 KB in the phase-0 diff). Additional deferred message and emoji catalogs get 280 KB each,
+# 18.8 KB in the phase-0 diff) and 15 KB for plugin notch panels (measured at
+# 14.6 KB in the phase-2 diff). Additional deferred message and emoji catalogs get 280 KB each,
 # enough for the largest existing locale without growing the first-frame budget.
 catalog_dir = os.path.join(root, "lilo-ui", "src", "lib", "i18n", "locales")
 catalog_count = sum(name.endswith(".json") for name in os.listdir(catalog_dir))
-max_embedded_bytes = 2_056_541 + max(0, catalog_count - 6) * 280_000
+max_embedded_bytes = 2_071_541 + max(0, catalog_count - 6) * 280_000
 # The part of it loaded before the chrome's first frame, which every launch parses.
 # Includes script-aware locale resolution and registration; catalogs stay deferred.
 # Fork: upstream calibrates 587_914; develop-only UI (the dozing ring, agent split controls,
 # the beta release row, the conversation placement surfaces) adds about 2.4 KB to the first frame
-# until the work lands upstream.
-max_first_frame_bytes = 593_122 + max(0, catalog_count - 6) * 128
+# until the work lands upstream; 128 bytes are bundle-layout slack so a lazy chunk's hash churn
+# cannot fail an unchanged first frame.
+max_first_frame_bytes = 593_250 + max(0, catalog_count - 6) * 128
 
 mime_types = {
     ".html": "text/html",
