@@ -26,12 +26,14 @@ final class PluginHost {
     private var schedulers: [String: any PluginScheduler] = [:]
     private var watchers: [String: PluginFolderWatcher] = [:]
     private let makeScheduler: (PluginRecord) -> any PluginScheduler
+    private let skillLinks: PluginSkillLinks
 
     init(
         settingsStore: SettingsStore, registry: PluginRegistry, secrets: any PluginSecretStore,
         installer: PluginInstaller,
         tabs: PluginTabsAdapter = PluginTabsAdapter(),
-        makeScheduler: @escaping (PluginRecord) -> any PluginScheduler = PluginHost.defaultScheduler
+        makeScheduler: @escaping (PluginRecord) -> any PluginScheduler = PluginHost.defaultScheduler,
+        skillLinks: PluginSkillLinks = PluginSkillLinks()
     ) {
         self.settingsStore = settingsStore
         self.registry = registry
@@ -39,6 +41,7 @@ final class PluginHost {
         self.secrets = secrets
         self.tabs = tabs
         self.makeScheduler = makeScheduler
+        self.skillLinks = skillLinks
     }
 
     /// Durable through `coordinate` when its binary is installed, else timers in this process.
@@ -187,11 +190,17 @@ final class PluginHost {
         if enabled { ids.insert(id) } else { ids.remove(id) }
         store.enabledPluginIDs = ids
         if !enabled {
+            if let record = record(id: id), let manifest = record.manifest {
+                skillLinks.unlinkSkills(of: manifest, pluginFolder: record.folder)
+            }
             Task { await sessions[id]?.stop() }
             sessions.removeValue(forKey: id)
             watchers.removeValue(forKey: id)
             schedulers.removeValue(forKey: id)
         } else {
+            if let record = record(id: id), record.valid, let manifest = record.manifest {
+                skillLinks.linkSkills(of: manifest, pluginFolder: record.folder)
+            }
             Task { await armScheduledPlugins() }
         }
     }
@@ -255,11 +264,16 @@ final class PluginHost {
             }
         }
         let running = await sessions[record.id]?.isRunning ?? false
+        let enabled = isEnabled(record)
+        var skillConflicts: [String] = []
+        if enabled, let manifest {
+            skillConflicts = skillLinks.conflicts(for: manifest, pluginFolder: record.folder)
+        }
         var row: [String: Any] = [
             "id": record.id,
             "title": manifest?.title ?? record.id,
             "version": manifest?.version ?? "",
-            "enabled": isEnabled(record),
+            "enabled": enabled,
             "running": running,
             "bundled": record.bundled,
             "approved": isApproved(record),
@@ -269,6 +283,8 @@ final class PluginHost {
             "grantedCapabilities": (isApproved(record) ? grantedCapabilities(for: record) : []).map(\.rawValue),
             "settings": settings,
             "settingValues": settingValues,
+            "skills": manifest?.contributes.skills ?? [],
+            "skillConflicts": skillConflicts,
             "supportDir": record.supportDirectory.path
         ]
         if let icon = record.iconDataURL { row["icon"] = icon }

@@ -1323,7 +1323,8 @@
       "pageAct": "Działanie na stronach (najpierw pyta)",
       "settingsStore": "Zapis własnych ustawień",
       "uiSurface": "Pokazywanie własnego panelu",
-      "filesPluginDir": "Używanie własnego folderu"
+      "filesPluginDir": "Używanie własnego folderu",
+      "storageKV": "Przechowywanie danych klucz-wartość"
     },
     "loadUnpacked": "Wczytaj rozpakowaną wtyczkę…",
     "installURL": "Zainstaluj z adresu URL…",
@@ -1342,7 +1343,8 @@
       "alreadyInstalled": "Ta wtyczka jest już zainstalowana.",
       "checksumMismatch": "Suma kontrolna nie zgadza się z archiwum.",
       "invalidPlugin": "To nie jest prawidłowa wtyczka Lilo."
-    }
+    },
+    "skillConflict": "Nazwa umiejętności jest już używana"
   },
   "commandBar": {
     "hintPeek": "Podgląd",

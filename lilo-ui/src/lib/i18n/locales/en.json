@@ -1323,7 +1323,8 @@
       "pageAct": "Act on pages (asks first)",
       "settingsStore": "Store its settings",
       "uiSurface": "Show its own panel",
-      "filesPluginDir": "Use its own folder"
+      "filesPluginDir": "Use its own folder",
+      "storageKV": "Store key-value data"
     },
     "loadUnpacked": "Load Unpacked…",
     "installURL": "Install from URL…",
@@ -1342,7 +1343,8 @@
       "alreadyInstalled": "This plugin is already installed.",
       "checksumMismatch": "The checksum does not match the archive.",
       "invalidPlugin": "This is not a valid Lilo plugin."
-    }
+    },
+    "skillConflict": "Skill name already used"
   },
   "commandBar": {
     "hintPeek": "Peek",

@@ -12,6 +12,7 @@ final class PluginHostTests: XCTestCase {
     private var userRoot: URL { root.appendingPathComponent("user", isDirectory: true) }
     private var bundledRoot: URL { root.appendingPathComponent("bundled", isDirectory: true) }
     private var supportRoot: URL { root.appendingPathComponent("support", isDirectory: true) }
+    private var skillsRoot: URL { root.appendingPathComponent("agent-skills", isDirectory: true) }
 
     override func setUpWithError() throws {
         try super.setUpWithError()
@@ -41,7 +42,8 @@ final class PluginHostTests: XCTestCase {
             registry: PluginRegistry(userRoot: userRoot, bundledRoot: bundledRoot, supportRoot: supportRoot),
             secrets: secrets,
             installer: PluginInstaller(userRoot: userRoot),
-            makeScheduler: { _ in scheduler }
+            makeScheduler: { _ in scheduler },
+            skillLinks: PluginSkillLinks(root: skillsRoot)
         )
         return (host, store, secrets)
     }
@@ -102,6 +104,42 @@ final class PluginHostTests: XCTestCase {
         XCTAssertEqual(rows.first?["approved"] as? Bool, true)
     }
 
+
+    func testEnablingLinksSkillsAndDisablingRemovesOnlyThePluginLinks() async throws {
+        let folder = userRoot.appendingPathComponent("stub")
+        let document = folder.appendingPathComponent("skills/lilo-checks/SKILL.md")
+        try FileManager.default.createDirectory(at: document.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try "# Checks".write(to: document, atomically: true, encoding: .utf8)
+        try StubPlugin.write(at: folder, manifest: ["contributes": ["skills": ["lilo-checks"]]])
+        let (host, _, _) = try makeHost()
+        await host.refresh()
+        let id = "app.lilo.test.stub"
+        let link = skillsRoot.appendingPathComponent("lilo-checks--stub", isDirectory: true)
+
+        host.setEnabled(true, for: id)
+        XCTAssertEqual(
+            try FileManager.default.destinationOfSymbolicLink(atPath: link.path),
+            folder.appendingPathComponent("skills/lilo-checks", isDirectory: true).standardizedFileURL.path
+        )
+        var rows = await host.pluginRows()
+        XCTAssertEqual(rows.first?["skills"] as? [String], ["lilo-checks"])
+        XCTAssertEqual(rows.first?["skillConflicts"] as? [String], [])
+
+        host.setEnabled(false, for: id)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: link.path))
+
+        // A foreign entry at the namespaced path is reported and survives both transitions.
+        let foreign = root.appendingPathComponent("foreign", isDirectory: true)
+        try FileManager.default.createDirectory(at: foreign, withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(at: skillsRoot, withIntermediateDirectories: true)
+        try FileManager.default.createSymbolicLink(at: link, withDestinationURL: foreign)
+        host.setEnabled(true, for: id)
+        rows = await host.pluginRows()
+        XCTAssertEqual(rows.first?["skillConflicts"] as? [String], ["lilo-checks--stub"])
+        host.setEnabled(false, for: id)
+        XCTAssertEqual(try FileManager.default.destinationOfSymbolicLink(atPath: link.path), foreign.path)
+    }
+
     func testInstallUnpackedLandsDisabledAndReloadDropsTheSession() async throws {
         let external = root.appendingPathComponent("external", isDirectory: true)
         try StubPlugin.write(at: external)
@@ -150,7 +188,8 @@ final class PluginHostTests: XCTestCase {
                 settingsStore: store,
                 registry: PluginRegistry(userRoot: userRoot, bundledRoot: bundledRoot, supportRoot: supportRoot),
                 secrets: secrets,
-                installer: PluginInstaller(userRoot: userRoot)
+                installer: PluginInstaller(userRoot: userRoot),
+                skillLinks: PluginSkillLinks(root: skillsRoot)
             )
             return (host, store, secrets)
         }()

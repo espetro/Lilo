@@ -23,6 +23,8 @@ export function pluginFixtures(): BridgePluginRow[] {
 				{ name: "token", type: "password", title: "API token", required: true },
 			],
 			settingValues: { token: "example-token" },
+			skills: ["lilo-automations"],
+			skillConflicts: [],
 			supportDir: dir("com.example.automations"),
 		},
 		// Enabled but idle: the sidecar exited and starts again on demand.
@@ -40,6 +42,8 @@ export function pluginFixtures(): BridgePluginRow[] {
 			grantedCapabilities: ["tabs:open"],
 			settings: [],
 			settingValues: {},
+			skills: [],
+			skillConflicts: [],
 			supportDir: dir("com.example.connectors"),
 		},
 		// Disabled, nothing granted yet, one setting of each type.
@@ -64,6 +68,8 @@ export function pluginFixtures(): BridgePluginRow[] {
 				{ name: "account", type: "text", title: "Account", required: true },
 			],
 			settingValues: {},
+			skills: [],
+			skillConflicts: [],
 			supportDir: dir("com.example.reading-list"),
 		},
 		// Failed validation: listed with its reason, never started.
@@ -82,6 +88,8 @@ export function pluginFixtures(): BridgePluginRow[] {
 			grantedCapabilities: [],
 			settings: [],
 			settingValues: {},
+			skills: [],
+			skillConflicts: [],
 			supportDir: dir("com.example.broken"),
 		},
 	];

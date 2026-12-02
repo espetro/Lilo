@@ -1323,7 +1323,8 @@
       "pageAct": "对页面执行操作(先询问)",
       "settingsStore": "保存自己的设置",
       "uiSurface": "显示自己的面板",
-      "filesPluginDir": "使用自己的文件夹"
+      "filesPluginDir": "使用自己的文件夹",
+      "storageKV": "存储键值数据"
     },
     "loadUnpacked": "载入解压缩的插件…",
     "installURL": "从 URL 安装…",
@@ -1342,7 +1343,8 @@
       "alreadyInstalled": "此插件已安装。",
       "checksumMismatch": "校验和与归档不匹配。",
       "invalidPlugin": "这不是有效的 Lilo 插件。"
-    }
+    },
+    "skillConflict": "技能名称已被使用"
   },
   "commandBar": {
     "hintPeek": "预览",

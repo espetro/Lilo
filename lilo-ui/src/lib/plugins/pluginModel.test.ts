@@ -21,6 +21,13 @@ test("a row with no id is dropped, and a missing title shows the id", () => {
 });
 
 
+test("skill metadata is coerced to safe string lists", () => {
+	const plugin = row({ skills: ["lilo-checks", 3] as unknown as string[], skillConflicts: ["lilo-checks--checks", false] as unknown as string[] });
+	assert.deepEqual(plugin.skills, ["lilo-checks"]);
+	assert.deepEqual(plugin.skillConflicts, ["lilo-checks--checks"]);
+	assert.deepEqual(row().skills, []);
+});
+
 test("install state and entry metadata are coerced with safe defaults", () => {
 	const plugin = row({ bundled: true, approved: true, entry: "bin/checks.sh", entryKind: "script" });
 	assert.equal(plugin.bundled, true);
@@ -116,5 +123,6 @@ test("capabilities asked for and not granted are what enabling shows", () => {
 
 test("known capabilities have a catalog key, unknown ones show as written", () => {
 	assert.equal(capabilityLabelKey("tabs:read"), "plugins.capabilities.tabsRead");
+	assert.equal(capabilityLabelKey("storage:kv"), "plugins.capabilities.storageKV");
 	assert.equal(capabilityLabelKey("tabs:delete"), undefined);
 });
