@@ -1324,7 +1324,9 @@
       "settingsStore": "自分の設定を保存",
       "panelNotch": "専用のパネルを表示",
       "filesPluginDir": "専用のフォルダを使う",
-      "storageKV": "キーと値のデータを保存"
+      "storageKV": "キーと値のデータを保存",
+      "hooksSession": "エージェントの会話の開始・終了・保存を知る",
+      "memoryTranscript": "終了した会話を読む"
     },
     "loadUnpacked": "展開済みプラグインを読み込む…",
     "installURL": "URLからインストール…",

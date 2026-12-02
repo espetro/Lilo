@@ -12,6 +12,8 @@ public enum PluginCapability: String, CaseIterable, Codable, Sendable {
     case filesPluginDir = "files:plugin-dir"
     case storageKV = "storage:kv"
     case panelNotch = "panel:notch"
+    case hooksSession = "hooks:session"
+    case memoryTranscript = "memory:transcript"
 }
 
 /// How a plugin-contributed tool's side effects are gated; `commit` and `irreversible` go

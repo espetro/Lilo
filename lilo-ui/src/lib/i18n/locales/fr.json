@@ -1324,7 +1324,9 @@
       "settingsStore": "Enregistrer ses réglages",
       "panelNotch": "Afficher son propre panneau",
       "filesPluginDir": "Utiliser son propre dossier",
-      "storageKV": "Stocker des données clé-valeur"
+      "storageKV": "Stocker des données clé-valeur",
+      "hooksSession": "Savoir quand les conversations d’agents commencent, se terminent et sont enregistrées",
+      "memoryTranscript": "Lire vos conversations lorsqu’elles se terminent"
     },
     "loadUnpacked": "Charger un plugin décompressé…",
     "installURL": "Installer depuis une URL…",

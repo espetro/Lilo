@@ -1324,7 +1324,9 @@
       "settingsStore": "Store its settings",
       "panelNotch": "Show its own panel",
       "filesPluginDir": "Use its own folder",
-      "storageKV": "Store key-value data"
+      "storageKV": "Store key-value data",
+      "hooksSession": "Know when agent conversations start, end, and are saved",
+      "memoryTranscript": "Read your conversations when they end"
     },
     "loadUnpacked": "Load Unpacked…",
     "installURL": "Install from URL…",

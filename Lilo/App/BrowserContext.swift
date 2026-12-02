@@ -1,6 +1,7 @@
 import AppKit
 import GRDB
 import OSLog
+import PluginCore
 import ScreenCaptureKit
 
 /// App-wide browser services. Windows present them; none of them belongs to a window.
@@ -139,6 +140,15 @@ final class BrowserContext {
         plugins = host
         return host
     }
+
+    /// ConversationHost sees no plugin types: session hooks go through the one host when it exists.
+    func emitPluginSessionEvent(_ method: String, params: [String: Any], journal: URL? = nil) async {
+        guard let settingsStore else { return }
+        await pluginHost(settingsStore: settingsStore).emitSessionEvent(
+            method, params: params.mapValues { JSONValue(any: $0) }, journal: journal
+        )
+    }
+
     lazy var agentControl = AgentControl(context: self)
     lazy var conversations: ConversationHost = {
         let host = ConversationHost(directory: URL(fileURLWithPath: BuildIdentity.appSupportDirectory).appending(path: "Agents"))

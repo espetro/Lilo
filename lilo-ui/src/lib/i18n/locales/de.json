@@ -1324,7 +1324,9 @@
       "settingsStore": "Eigene Einstellungen speichern",
       "panelNotch": "Eigenes Fenster zeigen",
       "filesPluginDir": "Eigenen Ordner nutzen",
-      "storageKV": "Schlüssel-Wert-Daten speichern"
+      "storageKV": "Schlüssel-Wert-Daten speichern",
+      "hooksSession": "Erfahren, wann Agentenunterhaltungen beginnen, enden und gesichert werden",
+      "memoryTranscript": "Deine Unterhaltungen lesen, wenn sie enden"
     },
     "loadUnpacked": "Entpacktes Plugin laden…",
     "installURL": "Von URL installieren…",

@@ -1324,7 +1324,9 @@
       "settingsStore": "Eigen instellingen bewaren",
       "panelNotch": "Een eigen paneel tonen",
       "filesPluginDir": "Een eigen map gebruiken",
-      "storageKV": "Sleutel-waardegegevens opslaan"
+      "storageKV": "Sleutel-waardegegevens opslaan",
+      "hooksSession": "Weten wanneer agentgesprekken beginnen, eindigen en worden opgeslagen",
+      "memoryTranscript": "Je gesprekken lezen wanneer ze eindigen"
     },
     "loadUnpacked": "Uitgepakte plugin laden…",
     "installURL": "Installeer vanaf URL…",
