@@ -32,7 +32,9 @@ Architecture:
   LILO_NATIVE_ARCH=1          Build this Mac's architecture only, as install does.
 
 Fork-only:
-  LILO_BETA=1                 Build the espetro/Lilo rolling beta (docs/FORK-BETA.md): own identity, no updates.
+  LILO_BETA=1                 Build the espetro/Lilo rolling beta (docs/FORK-RELEASES.md): own identity, no updates.
+  LILO_FORK_RELEASE=1         Build the espetro/Lilo dated production release (docs/FORK-RELEASES.md): production
+                              identity, version from LILO_FORK_VERSION, release feed tag from LILO_FORK_TAG.
 
 Artifacts:
   build/<config>/archive/Lilo.xcarchive   (Developer ID signing only)
@@ -111,8 +113,26 @@ if [ "${LILO_BETA:-}" = 1 ]; then
     )
 fi
 
+# Fork-only (espetro/Lilo, never sent upstream): LILO_FORK_RELEASE=1 builds the dated production release of
+# .github/workflows/release-fork.yml, tagged v<semver>-<date> (e.g. v0.21.0-2026.12.02). It keeps the production
+# identity (fr.arouillard.lilo, so it is a drop-in replacement) but carries the date in its version string
+# (0.21.0+2026.12.02) and watches the fork's plain release feed instead of Sparkle, whose key it has not.
+FORK_SETTINGS=()
+if [ "${LILO_FORK_RELEASE:-}" = 1 ]; then
+    FORK_VERSION="${LILO_FORK_VERSION:?LILO_FORK_RELEASE=1 needs LILO_FORK_VERSION (0.21.0+2026.12.02)}"
+    FORK_TAG="${LILO_FORK_TAG:?LILO_FORK_RELEASE=1 needs LILO_FORK_TAG (v0.21.0-2026.12.02)}"
+    FORK_SETTINGS=(
+        "MARKETING_VERSION=$FORK_VERSION"
+        SPARKLE_PUBLIC_ED_KEY=
+        "LILO_BETA_UPDATE_FEED_URL=${LILO_FORK_UPDATE_FEED_URL:-https://api.github.com/repos/espetro/Lilo/releases?per_page=30}"
+        "LILO_BETA_TAG=$FORK_TAG"
+        SWIFT_ACTIVE_COMPILATION_CONDITIONS=FORK_RELEASE
+        ENABLE_HARDENED_RUNTIME=NO
+    )
+fi
+
 # A distributed release without the Sparkle public key could never update itself.
-if [ "$CONFIG" = "release" ] && [ "$INSTALL" != true ] && [ "${LILO_BETA:-}" != 1 ] \
+if [ "$CONFIG" = "release" ] && [ "$INSTALL" != true ] && [ "${LILO_BETA:-}" != 1 ] && [ "${LILO_FORK_RELEASE:-}" != 1 ] \
     && ! grep -Eq '^SPARKLE_PUBLIC_ED_KEY = [A-Za-z0-9+/=]{40,}$' "$ROOT/Xcode/Configs/Base.xcconfig"; then
     echo "SPARKLE_PUBLIC_ED_KEY is empty in Xcode/Configs/Base.xcconfig: see docs/RELEASING.md (Sparkle key)." >&2
     exit 1
@@ -164,6 +184,7 @@ xcodebuild \
     DEPLOYMENT_POSTPROCESSING=YES \
     "${SIGNING_SETTINGS[@]}" \
     ${BETA_SETTINGS[@]+"${BETA_SETTINGS[@]}"} \
+    ${FORK_SETTINGS[@]+"${FORK_SETTINGS[@]}"} \
     build
 BUILT_APP="$DERIVED_DATA_DIR/Build/Products/$XCODE_CONFIGURATION/Lilo.app"
 # Xcode registers each app it builds with LaunchServices: the build folder's copy must never open links.

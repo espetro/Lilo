@@ -1,7 +1,12 @@
 import AppKit
 
 extension MainWindowController {
-    private var whatsNewVersion: String { Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "" }
+    /// The semver the What's New keys on: a fork dated release's version (0.21.0+2026.12.02) drops its
+    /// build metadata, which the release notes and the shown-version tracking match on.
+    private var whatsNewVersion: String {
+        let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? ""
+        return String(version[..<version.firstIndex(of: "+") ?? version.endIndex])
+    }
 
     @objc func showWhatsNew(_ sender: Any?) {
         if isShowingWhatsNew { focusChrome(); return }
