@@ -1324,7 +1324,9 @@
       "settingsStore": "Zapis własnych ustawień",
       "panelNotch": "Pokazywanie własnego panelu",
       "filesPluginDir": "Używanie własnego folderu",
-      "storageKV": "Przechowywanie danych klucz-wartość"
+      "storageKV": "Przechowywanie danych klucz-wartość",
+      "hooksSession": "Wiedzieć, kiedy rozmowy agentów zaczynają się, kończą i są zapisywane",
+      "memoryTranscript": "Czytać Twoje rozmowy po ich zakończeniu"
     },
     "loadUnpacked": "Wczytaj rozpakowaną wtyczkę…",
     "installURL": "Zainstaluj z adresu URL…",

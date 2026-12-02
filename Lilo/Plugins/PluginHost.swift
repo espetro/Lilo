@@ -167,6 +167,21 @@ final class PluginHost {
         await session.notify(method, params: params)
     }
 
+    /// Delivers one conversation-session hook to every enabled plugin granted `hooks:session`.
+    /// The payload already carries only ids and counts; the journal path is added per plugin
+    /// only with the separate `memory:transcript` grant.
+    func emitSessionEvent(_ method: String, params: [String: JSONValue], journal: URL? = nil) async {
+        for record in records where record.valid && isEnabled(record) {
+            let granted = grantedCapabilities(for: record)
+            guard granted.contains(.hooksSession) else { continue }
+            var params = params
+            if method == "session.commit", let journal, granted.contains(.memoryTranscript) {
+                params["journal"] = .string(journal.path)
+            }
+            await wake(record.id, method: method, params: params)
+        }
+    }
+
     private func scheduler(for record: PluginRecord) -> any PluginScheduler {
         if let existing = schedulers[record.id] { return existing }
         let scheduler = makeScheduler(record)
@@ -329,7 +344,11 @@ final class PluginHost {
 
     private func grantedCapabilities(for record: PluginRecord) -> [PluginCapability] {
         let declared = record.manifest?.capabilities ?? []
-        guard let stored = settingsStore?.pluginCapabilityGrants[record.id] else { return declared }
+        guard let stored = settingsStore?.pluginCapabilityGrants[record.id] else {
+            // Bundled plugins otherwise inherit Lilo's review; reading ended conversations is the
+            // one grant the user makes themselves so its plain-words copy is always seen.
+            return record.bundled ? declared.filter { $0 != .memoryTranscript } : declared
+        }
         let granted = Set(stored)
         return declared.filter { granted.contains($0.rawValue) }
     }

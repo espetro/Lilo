@@ -19,6 +19,8 @@ const CAPABILITY_LABEL_KEYS: Record<string, string> = {
 	"panel:notch": "plugins.capabilities.panelNotch",
 	"files:plugin-dir": "plugins.capabilities.filesPluginDir",
 	"storage:kv": "plugins.capabilities.storageKV",
+	"hooks:session": "plugins.capabilities.hooksSession",
+	"memory:transcript": "plugins.capabilities.memoryTranscript",
 };
 
 export const capabilityLabelKey = (capability: string): string | undefined => CAPABILITY_LABEL_KEYS[capability];

@@ -55,6 +55,8 @@ final class ConversationHost {
         var prompts = 0
         /// The ACP version the agent answered `initialize` with.
         var protocolVersion = 1
+        /// A session start hook was emitted for the running agent session, so its end is emitted once.
+        var sessionHookActive = false
         /// Work the agent reported still running at its last v2 state (background commands, sub-agents).
         var background = 0
         /// The project's files when each prompt was sent, by prompt index: what "Restore to here" goes back to.
@@ -109,6 +111,8 @@ final class ConversationHost {
     /// The conversations each window's chrome shows, so updates go only where they are seen.
     private var shown: [ObjectIdentifier: Set<UUID>] = [:]
     private var summaryScheduled = false
+    /// Session hooks keep lifecycle order even while a plugin's first sidecar spawn suspends delivery.
+    private var sessionHookTail: Task<Void, Never>?
     private var diffRefresh: Set<UUID> = []
     private var diffStale: Set<UUID> = []
     /// Terminal tabs running an agent's sign-in, with the conversation waiting on each.
@@ -169,6 +173,7 @@ final class ConversationHost {
         guard let conversation = conversations.removeValue(forKey: tabId) else { return }
         conversation.idleStop?.cancel()
         conversation.starting?.cancel()
+        endSessionHook(conversation)
         conversation.connection?.terminate()
         stopSignIn(conversation)
         for key in shown.keys { shown[key]?.remove(tabId) }
@@ -182,6 +187,7 @@ final class ConversationHost {
     /// more loses its thread file, as Reopen Closed Tab does not outlive the launch.
     func stopAll() {
         for conversation in conversations.values {
+            endSessionHook(conversation)
             conversation.connection?.terminate()
             stopSignIn(conversation)
             if conversation.restored { save(conversation, synchronously: true) }
@@ -197,16 +203,53 @@ final class ConversationHost {
 
     private func threadFile(_ tabId: UUID) -> URL { threads.appending(path: "\(tabId.uuidString).json") }
 
+    /// Ids and counts only: a plugin without the transcript grant learns that a conversation moved,
+    /// never what it said or where it ran.
+    private func sessionHookPayload(_ conversation: Conversation) -> [String: Any] {
+        var payload: [String: Any] = [
+            "conversationId": conversation.tabId.uuidString,
+            "agentId": conversation.agentId,
+            "entries": conversation.log.count,
+            "checkpoints": conversation.checkpoints.count
+        ]
+        if let sessionId = conversation.sessionId { payload["sessionId"] = sessionId }
+        return payload
+    }
+
+    private func emitSessionHook(_ method: String, payload: [String: Any], journal: URL? = nil) {
+        guard let context else { return }
+        let hook = ACPConnection.Payload(value: payload)
+        let previous = sessionHookTail
+        sessionHookTail = Task {
+            await previous?.value
+            await context.emitPluginSessionEvent(method, params: hook.value, journal: journal)
+        }
+    }
+
+    private func emitSessionHook(_ method: String, _ conversation: Conversation, journal: URL? = nil) {
+        emitSessionHook(method, payload: sessionHookPayload(conversation), journal: journal)
+    }
+
+    private func endSessionHook(_ conversation: Conversation) {
+        guard conversation.sessionHookActive else { return }
+        conversation.sessionHookActive = false
+        emitSessionHook("session.end", conversation)
+    }
+
     /// Encoded and written in order on `saveQueue`, so an older log never lands over a newer one; at quit the
     /// app waits for it, as it must not exit before the log is on disk.
     private func save(_ conversation: Conversation, synchronously: Bool = false) {
         let object = ACPConnection.Payload(value: ["log": conversation.log.map(\.value), "checkpoints": conversation.checkpoints.map { $0 ?? "" }])
+        let hook = ACPConnection.Payload(value: sessionHookPayload(conversation))
         let file = threadFile(conversation.tabId), folder = threads, logger = Self.logger
         let write: @Sendable () -> Void = { [weak self] in
             guard let data = try? JSONSerialization.data(withJSONObject: object.value) else { return }
             do {
                 try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
                 try data.write(to: file, options: .atomic)
+                Task { @MainActor in
+                    self?.emitSessionHook("session.commit", payload: hook.value, journal: file)
+                }
             } catch {
                 logger.error("conversation save failed: \(error.localizedDescription, privacy: .public)")
                 Task { @MainActor in
@@ -460,6 +503,8 @@ final class ConversationHost {
             conversation.authMethods = initialized["authMethods"] as? [[String: Any]] ?? []
         }
         try await openSession(conversation, connection: connection)
+        conversation.sessionHookActive = true
+        emitSessionHook("session.start", conversation)
         if conversation.state == .starting { setState(conversation, .idle) }
     }
 
@@ -782,6 +827,7 @@ final class ConversationHost {
     }
 
     private func agentExited(_ conversation: Conversation, status: Int32, errors: String) {
+        endSessionHook(conversation)
         conversation.connection = nil
         clearBackground(conversation)
         for permission in conversation.permissions {

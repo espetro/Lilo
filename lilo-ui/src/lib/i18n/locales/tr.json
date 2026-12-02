@@ -1324,7 +1324,9 @@
       "settingsStore": "Kendi ayarlarını sakla",
       "panelNotch": "Kendi panelini göster",
       "filesPluginDir": "Kendi klasörünü kullan",
-      "storageKV": "Anahtar-değer verilerini sakla"
+      "storageKV": "Anahtar-değer verilerini sakla",
+      "hooksSession": "Ajan konuşmalarının ne zaman başladığını, bittiğini ve kaydedildiğini bilme",
+      "memoryTranscript": "Konuşmalarınızı bittiklerinde okuma"
     },
     "loadUnpacked": "Paketten Çıkarılmış Eklentiyi Yükle…",
     "installURL": "URL'den yükle…",

@@ -1,0 +1,3 @@
+#!/bin/sh
+# Memory sidecar: readable Markdown memories and deterministic session digests, JXA for JSON.
+exec /usr/bin/osascript -l JavaScript "$(dirname "$0")/memory.js"
