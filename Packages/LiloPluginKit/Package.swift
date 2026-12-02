@@ -8,11 +8,13 @@ let package = Package(
     ],
     products: [
         .library(name: "PluginCore", targets: ["PluginCore"]),
-        .library(name: "TestingSupport", targets: ["TestingSupport"])
+        .library(name: "TestingSupport", targets: ["TestingSupport"]),
+        .executable(name: "lilo-plugin", targets: ["PluginTool"])
     ],
     targets: [
         // Foundation only: no AppKit, no WebKit, so `swift test` here runs headless on a Mac or a VPS.
         .target(name: "PluginCore"),
+        .executableTarget(name: "PluginTool", dependencies: ["PluginCore"]),
         .target(name: "TestingSupport", dependencies: ["PluginCore"]),
         .testTarget(name: "PluginCoreTests", dependencies: ["PluginCore", "TestingSupport"], path: "Tests/PluginCoreTests")
     ]
