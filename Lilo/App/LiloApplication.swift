@@ -1,4 +1,5 @@
 import AppKit
+import OSLog
 
 /// The background agent host: the app never takes the keyboard, the mouse or the Dock from the user. It runs as
 /// an accessory app, its windows are transparent, clickless and never key, and nothing activates it.
@@ -7,6 +8,7 @@ import AppKit
 /// Lilo again or tapping a consent notification leaves it.
 @MainActor
 enum Headless {
+    private static let logger = Logger(liloCategory: "headless")
     static var isOn = requested(arguments: CommandLine.arguments, environment: ProcessInfo.processInfo.environment)
     /// The Settings > Agents switch: closing the last window keeps serving agents in the background.
     static let keepRunningKey = "agentBackgroundHost"
@@ -30,6 +32,7 @@ enum Headless {
     /// Only a Dock app changes its policy: the test host keeps its own.
     static func enter(concealing window: NSWindow) {
         isOn = true
+        logger.notice("agent host entering background mode")
         conceal(window)
         if NSApp.activationPolicy() == .regular { NSApp.setActivationPolicy(.accessory) }
         NSApp.deactivate()
@@ -38,6 +41,7 @@ enum Headless {
     static func leave(revealing windows: [NSWindow]) {
         guard isOn else { return }
         isOn = false
+        logger.notice("agent host leaving background mode")
         if NSApp.activationPolicy() == .accessory { NSApp.setActivationPolicy(.regular) }
         for window in windows {
             window.alphaValue = 1

@@ -1,0 +1,3 @@
+kind: Fixed
+body: A programmatic or AppleEvent quit (for example from a script or an agent) no longer stops a running background agent host; Command-Q and the Dock Quit menu still do
+time: 2026-12-02T15:35:05.969165-08:00
