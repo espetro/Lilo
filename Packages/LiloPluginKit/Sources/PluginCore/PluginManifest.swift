@@ -9,9 +9,9 @@ public enum PluginCapability: String, CaseIterable, Codable, Sendable {
     case pageAct = "page:act"
     case schedule = "schedule"
     case settingsStore = "settings:store"
-    case uiSurface = "ui:surface"
     case filesPluginDir = "files:plugin-dir"
     case storageKV = "storage:kv"
+    case panelNotch = "panel:notch"
 }
 
 /// How a plugin-contributed tool's side effects are gated; `commit` and `irreversible` go
@@ -72,11 +72,14 @@ public struct PluginManifest: Codable, Equatable, Sendable {
         public let settings: [Setting]
         /// Skill folder names under `skills/`, linked for agents while the plugin is enabled.
         public let skills: [String]
+        /// Notch panels by id; `panels/<id>.json` holds the initial declarative view.
+        public let panels: [String: Panel]
 
-        public init(tools: [Tool] = [], settings: [Setting] = [], skills: [String] = []) {
+        public init(tools: [Tool] = [], settings: [Setting] = [], skills: [String] = [], panels: [String: Panel] = [:]) {
             self.tools = tools
             self.settings = settings
             self.skills = skills
+            self.panels = panels
         }
 
         public init(from decoder: any Decoder) throws {
@@ -84,6 +87,7 @@ public struct PluginManifest: Codable, Equatable, Sendable {
             tools = try container.decodeIfPresent([Tool].self, forKey: .tools) ?? []
             settings = try container.decodeIfPresent([Setting].self, forKey: .settings) ?? []
             skills = try container.decodeIfPresent([String].self, forKey: .skills) ?? []
+            panels = try container.decodeIfPresent([String: Panel].self, forKey: .panels) ?? [:]
         }
     }
 
@@ -102,6 +106,15 @@ public struct PluginManifest: Codable, Equatable, Sendable {
             self.description = description
             self.inputSchema = inputSchema
             self.consent = consent
+        }
+    }
+
+    /// A notch panel the plugin may fill through `panel.update`.
+    public struct Panel: Codable, Equatable, Sendable {
+        public let title: String
+
+        public init(title: String) {
+            self.title = title
         }
     }
 
@@ -155,9 +168,10 @@ public struct PluginManifest: Codable, Equatable, Sendable {
     private static let topLevelKeys: Set<String> = [
         "schemaVersion", "protocolVersion", "id", "title", "version", "entry", "capabilities", "contributes"
     ]
-    private static let contributesKeys: Set<String> = ["tools", "settings", "skills"]
+    private static let contributesKeys: Set<String> = ["tools", "settings", "skills", "panels"]
     private static let toolKeys: Set<String> = ["name", "description", "inputSchema", "consent"]
     private static let settingKeys: Set<String> = ["name", "type", "title", "options", "default", "required"]
+    private static let panelKeys: Set<String> = ["title"]
 
     /// Loads and validates `lilo-plugin.json` in `pluginRoot`. Throws `PluginManifestError`.
     public static func load(at pluginRoot: URL) throws -> PluginManifest {
@@ -199,6 +213,17 @@ public struct PluginManifest: Codable, Equatable, Sendable {
                 throw PluginManifestError.invalidField("contributes.skills.\(skill)")
             }
         }
+        if !manifest.contributes.panels.isEmpty && !manifest.capabilities.contains(.panelNotch) {
+            throw PluginManifestError.invalidField("capabilities")
+        }
+        for panel in manifest.contributes.panels.keys {
+            let file = pluginRoot.appendingPathComponent("panels/\(panel).json")
+            guard let data = try? Data(contentsOf: file),
+                  let raw = try? JSONSerialization.jsonObject(with: data),
+                  PluginCatalog.isValid(JSONValue(any: raw)) else {
+                throw PluginManifestError.invalidField("contributes.panels.\(panel)")
+            }
+        }
         return manifest
     }
 
@@ -230,6 +255,18 @@ public struct PluginManifest: Codable, Equatable, Sendable {
             guard let skills = raw as? [String] else { throw PluginManifestError.invalidField("contributes.skills") }
             for skill in skills where skill.range(of: #"^[a-z0-9][a-z0-9-]{0,63}$"#, options: .regularExpression) == nil {
                 throw PluginManifestError.invalidField("contributes.skills.\(skill)")
+            }
+        }
+        if let raw = contributes["panels"] {
+            guard let panels = raw as? [String: [String: Any]] else { throw PluginManifestError.invalidField("contributes.panels") }
+            for (name, panel) in panels {
+                guard name.range(of: #"^[a-z0-9][a-z0-9-]{0,63}$"#, options: .regularExpression) != nil else {
+                    throw PluginManifestError.invalidField("contributes.panels.\(name)")
+                }
+                for key in panel.keys where !panelKeys.contains(key) { throw PluginManifestError.unknownKey(key) }
+                guard let title = panel["title"] as? String, !title.isEmpty else {
+                    throw PluginManifestError.invalidField("contributes.panels.\(name).title")
+                }
             }
         }
         if let raw = contributes["settings"] {

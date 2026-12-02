@@ -15,6 +15,8 @@ final class PluginHost {
 
     /// The panel asks for fresh rows after any of these.
     var onChanged: (() -> Void)?
+    /// A panel's declarative view or badge changed.
+    var onPanelsChanged: (() -> Void)?
 
     private let registry: PluginRegistry
     private let installer: PluginInstaller
@@ -25,6 +27,10 @@ final class PluginHost {
     private var records: [PluginRecord] = []
     private var schedulers: [String: any PluginScheduler] = [:]
     private var watchers: [String: PluginFolderWatcher] = [:]
+    /// Live patches a running plugin pushed, `plugin id -> panel id -> patch`.
+    private var panelUpdates: [String: [String: [String: JSONValue]]] = [:]
+    /// Panels whose sidecar already knows they are visible, by `<plugin id>/<panel id>`.
+    private var openedPanels: Set<String> = []
     private let makeScheduler: (PluginRecord) -> any PluginScheduler
     private let skillLinks: PluginSkillLinks
 
@@ -81,6 +87,8 @@ final class PluginHost {
             if stale {
                 await session.stop()
                 sessions.removeValue(forKey: id)
+                panelUpdates.removeValue(forKey: id)
+                openedPanels = openedPanels.filter { !$0.hasPrefix(id + "/") }
             }
         }
         await armScheduledPlugins()
@@ -95,6 +103,8 @@ final class PluginHost {
         sessions.removeValue(forKey: id)
         watchers.removeValue(forKey: id)
         schedulers.removeValue(forKey: id)
+        panelUpdates.removeValue(forKey: id)
+        openedPanels = openedPanels.filter { !$0.hasPrefix(id + "/") }
         await refresh()
     }
 
@@ -197,6 +207,8 @@ final class PluginHost {
             sessions.removeValue(forKey: id)
             watchers.removeValue(forKey: id)
             schedulers.removeValue(forKey: id)
+            panelUpdates.removeValue(forKey: id)
+            openedPanels = openedPanels.filter { !$0.hasPrefix(id + "/") }
         } else {
             if let record = record(id: id), record.valid, let manifest = record.manifest {
                 skillLinks.linkSkills(of: manifest, pluginFolder: record.folder)
@@ -308,6 +320,9 @@ final class PluginHost {
         return magic == Data([0x23, 0x21]) ? "script" : "binary"
     }
 
+    static let panelSlots: Set<String> = ["address-left", "address-right", "sidebar-left", "sidebar-right", "footer"]
+    static let defaultPanelSlot = "footer"
+
     private func isEnabled(_ record: PluginRecord) -> Bool {
         record.valid && (settingsStore?.enabledPluginIDs.contains(record.id) ?? false)
     }
@@ -325,6 +340,113 @@ final class PluginHost {
 
     private func settingSpec(named name: String, in record: PluginRecord?) -> PluginManifest.Setting? {
         record?.manifest?.contributes.settings.first { $0.name == name }
+    }
+
+    // MARK: - Notch panels
+
+    /// Rows for the chrome's notch layer: only enabled plugins, each with the persisted user slot/open state.
+    func pluginPanelRows() -> [[String: Any]] {
+        var rows: [[String: Any]] = []
+        for record in records where record.valid && isEnabled(record) {
+            guard let manifest = record.manifest else { continue }
+            for (panelID, panel) in manifest.contributes.panels.sorted(by: { $0.key < $1.key }) {
+                guard let view = panelView(record: record, panelID: panelID) else { continue }
+                let key = panelKey(pluginID: record.id, panelID: panelID)
+                let state = settingsStore?.pluginPanelStates[key] ?? [:]
+                let update = panelUpdates[record.id]?[panelID] ?? [:]
+                var row: [String: Any] = [
+                    "id": key,
+                    "pluginID": record.id,
+                    "panelID": panelID,
+                    "title": update["title"]?.stringValue ?? panel.title,
+                    "view": view.anyObject,
+                    "open": state["open"] == "true",
+                    "slot": Self.panelSlots.contains(state["slot"] ?? "") ? state["slot"] ?? Self.defaultPanelSlot : Self.defaultPanelSlot
+                ]
+                if let badge = update["badge"], badge != .null { row["badge"] = badge.anyObject }
+                rows.append(row)
+            }
+        }
+        return rows
+    }
+
+    /// The live patch wins over the panel's static `panels/<id>.json` view.
+    private func panelView(record: PluginRecord, panelID: String) -> JSONValue? {
+        if let view = panelUpdates[record.id]?[panelID]?["view"] { return view }
+        let file = record.folder.appendingPathComponent("panels/\(panelID).json")
+        guard let data = try? Data(contentsOf: file),
+              let raw = try? JSONSerialization.jsonObject(with: data) else { return nil }
+        let view = JSONValue(any: raw)
+        return PluginCatalog.isValid(view) ? view : nil
+    }
+
+    private func panelKey(pluginID: String, panelID: String) -> String { "\(pluginID)/\(panelID)" }
+
+    private func updatePanel(_ panelID: String, update: [String: JSONValue], for pluginID: String) {
+        guard let record = record(id: pluginID), record.valid, isEnabled(record),
+              record.manifest?.contributes.panels[panelID] != nil else { return }
+        var panels = panelUpdates[pluginID] ?? [:]
+        var current = panels[panelID] ?? [:]
+        for (key, value) in update {
+            if value == .null { current.removeValue(forKey: key) } else { current[key] = value }
+        }
+        panels[panelID] = current
+        panelUpdates[pluginID] = panels
+        onPanelsChanged?()
+    }
+
+    /// Persists the user's own placement/open choice. Opening starts the plugin lazily and tells
+    /// it which panel became visible; closing is only a notification, never a respawn.
+    func setPanelState(open: Bool?, slot: String?, pluginID: String, panelID: String) {
+        guard let store = settingsStore, let record = record(id: pluginID), record.valid,
+              record.manifest?.contributes.panels[panelID] != nil else { return }
+        let key = panelKey(pluginID: pluginID, panelID: panelID)
+        var states = store.pluginPanelStates
+        var state = states[key] ?? [:]
+        if let open { state["open"] = open ? "true" : "false" }
+        if let slot, Self.panelSlots.contains(slot) { state["slot"] = slot }
+        states[key] = state
+        store.pluginPanelStates = states
+        guard let open else { return }
+        Task {
+            if open {
+                await notifyPanelOpened(pluginID: pluginID, panelID: panelID)
+            } else {
+                openedPanels.remove(panelKey(pluginID: pluginID, panelID: panelID))
+                guard let session = await session(for: pluginID) else { return }
+                await session.notify("panel.closed", params: ["panel": .string(panelID)])
+            }
+        }
+    }
+
+    /// A click or input commit in the chrome catalog. Values are the inputs currently visible.
+    func panelAction(pluginID: String, panelID: String, action: String, values: [String: JSONValue]) async {
+        guard let session = await session(for: pluginID) else { return }
+        guard (try? await session.start()) != nil else { return }
+        await session.notify("panel.action", params: [
+            "panel": .string(panelID), "action": .string(action), "values": .object(values)
+        ])
+    }
+
+    private func notifyPanelOpened(pluginID: String, panelID: String) async {
+        let key = panelKey(pluginID: pluginID, panelID: panelID)
+        guard !openedPanels.contains(key) else { return }
+        // Reserve before the spawn's suspension: every window asks at once on startup.
+        openedPanels.insert(key)
+        guard let session = await session(for: pluginID), (try? await session.start()) != nil else {
+            openedPanels.remove(key)
+            return
+        }
+        await session.notify("panel.opened", params: ["panel": .string(panelID)])
+    }
+
+    /// Open panels are visible chrome, so they may wake their sidecar; closed ones stay lazy.
+    /// Every window asks once when its chrome loads, hence the idempotence set.
+    func activateOpenPanels() async {
+        for row in pluginPanelRows() where row["open"] as? Bool == true {
+            guard let pluginID = row["pluginID"] as? String, let panelID = row["panelID"] as? String else { continue }
+            await notifyPanelOpened(pluginID: pluginID, panelID: panelID)
+        }
     }
 
     // MARK: - Agent tool surface
@@ -376,7 +498,10 @@ final class PluginHost {
         await session.set(onRequest: { method, params in
             await api.handle(method, params: params)
         }, onExit: { [weak self] in
-            Task { @MainActor in self?.onChanged?() }
+            Task { @MainActor in
+                self?.openedPanels = self?.openedPanels.filter { !$0.hasPrefix(id + "/") } ?? []
+                self?.onChanged?()
+            }
         })
         sessions[id] = session
         return session
@@ -402,6 +527,9 @@ final class PluginHost {
                 },
                 cancelSchedule: { [weak self] jobID in
                     await MainActor.run { self?.schedulers[id]?.cancel(jobID) }
+                },
+                updatePanel: { [weak self] pluginID, panel, update in
+                    await MainActor.run { self?.updatePanel(panel, update: update, for: pluginID) }
                 }
             ),
             granted: { [weak self] in await self?.grantedSet(for: id) ?? [] }
