@@ -5,7 +5,7 @@ extension MainWindowController {
     /// build metadata, which the release notes and the shown-version tracking match on.
     private var whatsNewVersion: String {
         let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? ""
-        return String(version[..<version.firstIndex(of: "+") ?? version.endIndex])
+        return String(version[..<(version.firstIndex(of: "+") ?? version.endIndex)])
     }
 
     @objc func showWhatsNew(_ sender: Any?) {
