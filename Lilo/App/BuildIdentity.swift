@@ -12,6 +12,7 @@ enum BuildIdentity {
     static let appIdentifier = "fr.arouillard.lilo.beta"
     static let dataFolderName = "Lilo-Beta"
     #else
+    // A fork dated release (LILO_FORK_RELEASE=1) keeps the production identity: it replaces an installed Lilo.
     static let appIdentifier = "fr.arouillard.lilo"
     static let dataFolderName = "Lilo"
     #endif

@@ -1,5 +1,5 @@
 # Fork-only rolling beta (espetro/Lilo, never sent upstream): every push to develop builds the Release configuration,
-# ad-hoc signed and not notarized, and publishes it as its own GitHub prerelease tagged `beta-<run number>`. See docs/FORK-BETA.md.
+# ad-hoc signed and not notarized, and publishes it as its own GitHub prerelease tagged `beta-<run number>`. See docs/FORK-RELEASES.md.
 #
 # It needs no secret: the build has its own identity (LILO_BETA=1, see BuildIdentity.swift) and never updates itself.
 # The tag is `beta-N`, never `v*`, so release.yml (also gated to Alexays/Lilo) can not fire on it.
@@ -129,7 +129,7 @@ jobs:
           version=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' build/release/export/Lilo.app/Contents/Info.plist)
           tag="beta-$GITHUB_RUN_NUMBER"
           {
-            echo "Beta $GITHUB_RUN_NUMBER of the espetro/Lilo fork, built from develop. Unsigned: see docs/FORK-BETA.md."
+            echo "Beta $GITHUB_RUN_NUMBER of the espetro/Lilo fork, built from develop. Unsigned: see docs/FORK-RELEASES.md."
             echo
             echo "- Commit: $GITHUB_SHA"
             echo "- Built: $(date -u '+%Y-%m-%d %H:%M UTC')"
