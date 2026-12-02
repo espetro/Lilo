@@ -16,8 +16,9 @@ const CAPABILITY_LABEL_KEYS: Record<string, string> = {
 	"page:read": "plugins.capabilities.pageRead",
 	"page:act": "plugins.capabilities.pageAct",
 	"settings:store": "plugins.capabilities.settingsStore",
-	"ui:surface": "plugins.capabilities.uiSurface",
+	"panel:notch": "plugins.capabilities.panelNotch",
 	"files:plugin-dir": "plugins.capabilities.filesPluginDir",
+	"storage:kv": "plugins.capabilities.storageKV",
 };
 
 export const capabilityLabelKey = (capability: string): string | undefined => CAPABILITY_LABEL_KEYS[capability];
@@ -83,6 +84,8 @@ export function coercePluginRow(raw: Partial<PluginRow> | null | undefined): Plu
 		grantedCapabilities: textList(raw?.grantedCapabilities),
 		settings: (Array.isArray(raw?.settings) ? raw.settings : []).map(coerceSpec).filter((spec) => spec !== null),
 		settingValues,
+		skills: textList(raw?.skills),
+		skillConflicts: textList(raw?.skillConflicts),
 		supportDir: text(raw?.supportDir),
 	};
 }

@@ -132,6 +132,10 @@ final class BrowserContext {
                 for window in windows.windows { window.bridgeRouter.send(event: "pluginsChanged", data: ["plugins": rows]) }
             }
         }
+        host.onPanelsChanged = { [weak self, weak host] in
+            guard let self, let rows = host?.pluginPanelRows() else { return }
+            for window in windows.windows { window.bridgeRouter.send(event: "pluginPanelsChanged", data: ["panels": rows]) }
+        }
         plugins = host
         return host
     }

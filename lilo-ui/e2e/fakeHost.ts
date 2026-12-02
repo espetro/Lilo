@@ -3,6 +3,7 @@
 import type { Page } from "@playwright/test";
 import type {
 	AddressPlacement,
+	BridgePluginPanelRow,
 	BridgePluginRow,
 	BridgeProfileSnapshot,
 	BridgeSidebarTreeItemSnapshot,
@@ -32,6 +33,8 @@ export interface FakeHostWorld {
 	settings?: Record<string, string>;
 	/** The plugins the host found; it answers `getPlugins` with them and applies the plugin commands. */
 	plugins?: BridgePluginRow[];
+	/** The plugin panels the host would hand the notch layer. */
+	pluginPanels?: BridgePluginPanelRow[];
 }
 
 interface SentCommand {
@@ -283,6 +286,21 @@ export async function installFakeHost(
 			setTimeout(() => window.__lilo?.receive({ event: "pluginsChanged", plugins: structuredClone(state.plugins ?? []) }), 0);
 		}
 
+		function pluginPanelsEcho(): void {
+			setTimeout(() => window.__lilo?.receive({ event: "pluginPanelsChanged", panels: structuredClone(state.pluginPanels ?? []) }), 0);
+		}
+
+		function handlePluginPanel(action: string, payload: Record<string, unknown>): void {
+			const panel = state.pluginPanels?.find((candidate) =>
+				candidate.pluginID === payload.pluginID && candidate.panelID === payload.panelID);
+			if (!panel) return;
+			if (action === "setPluginPanelState") {
+				if (typeof payload.open === "boolean") panel.open = payload.open;
+				if (typeof payload.slot === "string") panel.slot = payload.slot as BridgePluginPanelRow["slot"];
+				pluginPanelsEcho();
+			}
+		}
+
 		function handlePlugin(action: string, payload: Record<string, unknown>): void {
 			const plugin = state.plugins?.find((candidate) => candidate.id === payload.id);
 			if (action !== "getPlugins" && !plugin) return;
@@ -314,6 +332,12 @@ export async function installFakeHost(
 			};
 			const id = payload.id ?? "";
 			switch (message.action) {
+				case "getPluginPanels":
+					pluginPanelsEcho();
+					break;
+				case "setPluginPanelState":
+					handlePluginPanel(message.action, message.payload ?? {});
+					break;
 				case "getPlugins":
 				case "setPluginEnabled":
 				case "setPluginSetting":

@@ -1322,8 +1322,9 @@
       "pageRead": "페이지 내용 읽기",
       "pageAct": "페이지에서 동작(먼저 확인)",
       "settingsStore": "자체 설정 저장",
-      "uiSurface": "자체 패널 표시",
-      "filesPluginDir": "자체 폴더 사용"
+      "panelNotch": "자체 패널 표시",
+      "filesPluginDir": "자체 폴더 사용",
+      "storageKV": "키-값 데이터 저장"
     },
     "loadUnpacked": "압축 해제된 플러그인 로드…",
     "installURL": "URL에서 설치…",
@@ -1342,7 +1343,17 @@
       "alreadyInstalled": "이 플러그인은 이미 설치되어 있습니다.",
       "checksumMismatch": "체크섬이 아카이브와 일치하지 않습니다.",
       "invalidPlugin": "유효한 Lilo 플러그인이 아닙니다."
-    }
+    },
+    "skillConflict": "스킬 이름이 이미 사용 중입니다",
+    "panelSlot": "패널 위치",
+    "panelSlots": {
+      "address-left": "주소창 왼쪽",
+      "address-right": "주소창 오른쪽",
+      "sidebar-left": "사이드바 왼쪽",
+      "sidebar-right": "사이드바 오른쪽",
+      "footer": "하단"
+    },
+    "togglePanel": "{name} 패널 전환"
   },
   "commandBar": {
     "hintPeek": "미리보기",

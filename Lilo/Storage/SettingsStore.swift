@@ -337,6 +337,21 @@ final class SettingsStore {
         }
     }
 
+    /// User-owned notch panel placement and open state, by `<plugin id>/<panel id>`. Values are
+    /// small string dictionaries (`slot`, `open`) so a newer host can ignore keys it does not know.
+    var pluginPanelStates: [String: [String: String]] {
+        get {
+            guard let json = get("pluginPanelStates"),
+                  let data = json.data(using: .utf8),
+                  let dict = try? JSONDecoder().decode([String: [String: String]].self, from: data) else { return [:] }
+            return dict
+        }
+        set {
+            let json = (try? String(data: JSONEncoder().encode(newValue), encoding: .utf8)) ?? "{}"
+            set("pluginPanelStates", value: json)
+        }
+    }
+
     /// Non-password setting values, per plugin id and setting name. `password` settings live in
     /// the Keychain (`KeychainPluginSecretStore`) and never land here.
     var pluginSettingValues: [String: [String: JSONValue]] {

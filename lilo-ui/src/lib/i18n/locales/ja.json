@@ -1322,8 +1322,9 @@
       "pageRead": "ページの内容を読む",
       "pageAct": "ページを操作(先に確認)",
       "settingsStore": "自分の設定を保存",
-      "uiSurface": "専用のパネルを表示",
-      "filesPluginDir": "専用のフォルダを使う"
+      "panelNotch": "専用のパネルを表示",
+      "filesPluginDir": "専用のフォルダを使う",
+      "storageKV": "キーと値のデータを保存"
     },
     "loadUnpacked": "展開済みプラグインを読み込む…",
     "installURL": "URLからインストール…",
@@ -1342,7 +1343,17 @@
       "alreadyInstalled": "このプラグインはすでにインストールされています。",
       "checksumMismatch": "チェックサムがアーカイブと一致しません。",
       "invalidPlugin": "有効なLiloプラグインではありません。"
-    }
+    },
+    "skillConflict": "スキル名はすでに使われています",
+    "panelSlot": "パネルの位置",
+    "panelSlots": {
+      "address-left": "アドレスバーの左",
+      "address-right": "アドレスバーの右",
+      "sidebar-left": "サイドバーの左",
+      "sidebar-right": "サイドバーの右",
+      "footer": "フッター"
+    },
+    "togglePanel": "{name} パネルを切り替える"
   },
   "commandBar": {
     "hintPeek": "プレビュー",

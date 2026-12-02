@@ -11,7 +11,8 @@ final class PluginsBridgeHandler: BridgeHandler {
     let handledActions: Set<String> = [
         "getPlugins", "setPluginEnabled", "setPluginSetting",
         "revokePluginCapability", "showPluginInFinder", "stopPlugin",
-        "loadUnpackedPlugin", "installPluginFromURL", "reloadPlugin"
+        "loadUnpackedPlugin", "installPluginFromURL", "reloadPlugin",
+        "getPluginPanels", "setPluginPanelState", "pluginPanelAction"
     ]
 
     private let host: PluginHost
@@ -78,6 +79,25 @@ final class PluginsBridgeHandler: BridgeHandler {
                 publish()
             }
 
+        case "getPluginPanels":
+            await host.refresh()
+            await host.activateOpenPanels()
+            publishPanels()
+
+        case "setPluginPanelState":
+            if let pluginID = message.string("pluginID"), let panelID = message.string("panelID") {
+                let open = message.payload["open"] as? Bool
+                host.setPanelState(open: open, slot: message.string("slot"), pluginID: pluginID, panelID: panelID)
+                publishPanels()
+            }
+
+        case "pluginPanelAction":
+            if let pluginID = message.string("pluginID"), let panelID = message.string("panelID"),
+               let action = message.string("action") {
+                let values = JSONValue(any: message.payload["values"]).objectValue ?? [:]
+                await host.panelAction(pluginID: pluginID, panelID: panelID, action: action, values: values)
+            }
+
         default:
             break
         }
@@ -127,6 +147,11 @@ final class PluginsBridgeHandler: BridgeHandler {
             if let detail = failure.detail { data["detail"] = detail }
         }
         bridgeRouter?.send(event: "pluginInstallFinished", data: data)
+    }
+
+    private func publishPanels() {
+        let rows = host.pluginPanelRows()
+        bridgeRouter?.send(event: "pluginPanelsChanged", data: ["panels": rows])
     }
 
     private func publish() {

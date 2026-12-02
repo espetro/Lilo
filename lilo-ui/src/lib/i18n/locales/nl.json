@@ -1322,8 +1322,9 @@
       "pageRead": "Pagina-inhoud lezen",
       "pageAct": "Op pagina's handelen (vraagt eerst)",
       "settingsStore": "Eigen instellingen bewaren",
-      "uiSurface": "Een eigen paneel tonen",
-      "filesPluginDir": "Een eigen map gebruiken"
+      "panelNotch": "Een eigen paneel tonen",
+      "filesPluginDir": "Een eigen map gebruiken",
+      "storageKV": "Sleutel-waardegegevens opslaan"
     },
     "loadUnpacked": "Uitgepakte plugin laden…",
     "installURL": "Installeer vanaf URL…",
@@ -1342,7 +1343,17 @@
       "alreadyInstalled": "Deze plugin is al geïnstalleerd.",
       "checksumMismatch": "De checksum komt niet overeen met het archief.",
       "invalidPlugin": "Dit is geen geldige Lilo-plugin."
-    }
+    },
+    "skillConflict": "Skillnaam is al in gebruik",
+    "panelSlot": "Paneelpositie",
+    "panelSlots": {
+      "address-left": "Adresbalk links",
+      "address-right": "Adresbalk rechts",
+      "sidebar-left": "Zijbalk links",
+      "sidebar-right": "Zijbalk rechts",
+      "footer": "Voettekst"
+    },
+    "togglePanel": "Paneel {name} in- of uitschakelen"
   },
   "commandBar": {
     "hintPeek": "Voorvertoning",

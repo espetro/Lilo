@@ -1,5 +1,5 @@
 // Made-up plugins covering what the panel renders: each state of a row and each kind of declared setting.
-import type { BridgePluginRow } from "../src/lib/bridge/protocol";
+import type { BridgePluginPanelRow, BridgePluginRow } from "../src/lib/bridge/protocol";
 
 const dir = (id: string) => `/Users/example/Library/Application Support/Lilo/Plugins/${id}`;
 
@@ -23,6 +23,8 @@ export function pluginFixtures(): BridgePluginRow[] {
 				{ name: "token", type: "password", title: "API token", required: true },
 			],
 			settingValues: { token: "example-token" },
+			skills: ["lilo-automations"],
+			skillConflicts: [],
 			supportDir: dir("com.example.automations"),
 		},
 		// Enabled but idle: the sidecar exited and starts again on demand.
@@ -40,6 +42,8 @@ export function pluginFixtures(): BridgePluginRow[] {
 			grantedCapabilities: ["tabs:open"],
 			settings: [],
 			settingValues: {},
+			skills: [],
+			skillConflicts: [],
 			supportDir: dir("com.example.connectors"),
 		},
 		// Disabled, nothing granted yet, one setting of each type.
@@ -64,6 +68,8 @@ export function pluginFixtures(): BridgePluginRow[] {
 				{ name: "account", type: "text", title: "Account", required: true },
 			],
 			settingValues: {},
+			skills: [],
+			skillConflicts: [],
 			supportDir: dir("com.example.reading-list"),
 		},
 		// Failed validation: listed with its reason, never started.
@@ -82,7 +88,44 @@ export function pluginFixtures(): BridgePluginRow[] {
 			grantedCapabilities: [],
 			settings: [],
 			settingValues: {},
+			skills: [],
+			skillConflicts: [],
 			supportDir: dir("com.example.broken"),
+		},
+	];
+}
+
+
+export function pluginPanelFixtures(): BridgePluginPanelRow[] {
+	return [
+		{
+			id: "com.example.automations/tasks",
+			pluginID: "com.example.automations",
+			panelID: "tasks",
+			title: "Tasks",
+			view: {
+				type: "column",
+				children: [
+					{
+						type: "row",
+						children: [
+							{ type: "input", name: "task", placeholder: "Add a task", action: "add" },
+							{ type: "button", title: "Add", action: "add" },
+						],
+					},
+					{ type: "text", text: "2 tasks open" },
+					{
+						type: "row",
+						children: [
+							{ type: "button", title: "✓", action: "toggle:task-one" },
+							{ type: "text", text: "Ship the notch" },
+						],
+					},
+				],
+			},
+			badge: "2",
+			open: false,
+			slot: "footer",
 		},
 	];
 }

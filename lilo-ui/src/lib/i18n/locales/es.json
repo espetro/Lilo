@@ -1322,8 +1322,9 @@
       "pageRead": "Leer el contenido de las páginas",
       "pageAct": "Actuar en las páginas (pregunta antes)",
       "settingsStore": "Guardar sus ajustes",
-      "uiSurface": "Mostrar su propio panel",
-      "filesPluginDir": "Usar su propia carpeta"
+      "panelNotch": "Mostrar su propio panel",
+      "filesPluginDir": "Usar su propia carpeta",
+      "storageKV": "Almacenar datos clave-valor"
     },
     "loadUnpacked": "Cargar plugin sin empaquetar…",
     "installURL": "Instalar desde URL…",
@@ -1342,7 +1343,17 @@
       "alreadyInstalled": "Este plugin ya está instalado.",
       "checksumMismatch": "La suma de comprobación no coincide con el archivo.",
       "invalidPlugin": "No es un plugin de Lilo válido."
-    }
+    },
+    "skillConflict": "El nombre de la skill ya está en uso",
+    "panelSlot": "Posición del panel",
+    "panelSlots": {
+      "address-left": "Barra de direcciones izquierda",
+      "address-right": "Barra de direcciones derecha",
+      "sidebar-left": "Barra lateral izquierda",
+      "sidebar-right": "Barra lateral derecha",
+      "footer": "Pie"
+    },
+    "togglePanel": "Mostrar u ocultar el panel {name}"
   },
   "commandBar": {
     "hintPeek": "Vista previa",
