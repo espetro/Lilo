@@ -1326,6 +1326,7 @@
       "filesPluginDir": "Een eigen map gebruiken",
       "storageKV": "Sleutel-waardegegevens opslaan",
       "hooksSession": "Weten wanneer agentgesprekken beginnen, eindigen en worden opgeslagen",
+      "extensionsRead": "Geïnstalleerde extensies zien",
       "memoryTranscript": "Je gesprekken lezen wanneer ze eindigen"
     },
     "loadUnpacked": "Uitgepakte plugin laden…",

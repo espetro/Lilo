@@ -17,6 +17,8 @@ final class PluginHost {
     var onChanged: (() -> Void)?
     /// A panel's declarative view or badge changed.
     var onPanelsChanged: (() -> Void)?
+    /// The app supplies installed browser extensions here; PluginCore stays engine-free.
+    var listExtensions: @Sendable () async -> [PluginExtension] = { [] }
 
     private let registry: PluginRegistry
     private let installer: PluginInstaller
@@ -549,7 +551,8 @@ final class PluginHost {
                 },
                 updatePanel: { [weak self] pluginID, panel, update in
                     await MainActor.run { self?.updatePanel(panel, update: update, for: pluginID) }
-                }
+                },
+                listExtensions: { [weak self] in await self?.listExtensions() ?? [] }
             ),
             granted: { [weak self] in await self?.grantedSet(for: id) ?? [] }
         )

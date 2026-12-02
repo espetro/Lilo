@@ -1326,6 +1326,7 @@
       "filesPluginDir": "Kendi klasörünü kullan",
       "storageKV": "Anahtar-değer verilerini sakla",
       "hooksSession": "Ajan konuşmalarının ne zaman başladığını, bittiğini ve kaydedildiğini bilme",
+      "extensionsRead": "Yüklü uzantıları gör",
       "memoryTranscript": "Konuşmalarınızı bittiklerinde okuma"
     },
     "loadUnpacked": "Paketten Çıkarılmış Eklentiyi Yükle…",

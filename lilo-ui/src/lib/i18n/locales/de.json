@@ -1326,6 +1326,7 @@
       "filesPluginDir": "Eigenen Ordner nutzen",
       "storageKV": "Schlüssel-Wert-Daten speichern",
       "hooksSession": "Erfahren, wann Agentenunterhaltungen beginnen, enden und gesichert werden",
+      "extensionsRead": "Installierte Erweiterungen sehen",
       "memoryTranscript": "Deine Unterhaltungen lesen, wenn sie enden"
     },
     "loadUnpacked": "Entpacktes Plugin laden…",

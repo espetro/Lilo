@@ -7,6 +7,7 @@ private final class Calls: @unchecked Sendable {
     private var urls: [URL] = []
     func record(_ url: URL) { lock.withLock { urls.append(url) } }
     var opened: [URL] { lock.withLock { urls } }
+
 }
 
 private final class PanelUpdates: @unchecked Sendable {
@@ -59,7 +60,8 @@ final class PluginHostAPITests: XCTestCase {
         let methods: [(String, PluginCapability)] = [
             ("settings.get", .settingsStore), ("secrets.set", .settingsStore), ("tabs.list", .tabsRead),
             ("tabs.open", .tabsOpen), ("files.read", .filesPluginDir), ("files.write", .filesPluginDir),
-            ("files.list", .filesPluginDir), ("kv.get", .storageKV), ("kv.set", .storageKV), ("kv.delete", .storageKV)
+            ("files.list", .filesPluginDir), ("kv.get", .storageKV), ("kv.set", .storageKV), ("kv.delete", .storageKV),
+            ("extensions.list", .extensionsRead)
         ]
         for (method, capability) in methods { XCTAssertEqual(PluginHostAPI.capability(for: method), capability, method) }
         XCTAssertNil(PluginHostAPI.capability(for: "mystery.call"))
@@ -70,7 +72,7 @@ final class PluginHostAPITests: XCTestCase {
         for (method, body) in [
             ("tabs.list", [:]), ("tabs.open", ["url": JSONValue.string("https://example.com")]),
             ("files.write", ["path": .string("a"), "content": .string("x")]), ("files.list", [:]),
-            ("kv.set", ["key": .string("a"), "value": .string("x")])
+            ("kv.set", ["key": .string("a"), "value": .string("x")]), ("extensions.list", [:])
         ] {
             let result = await api.handle(method, params: params(body))
             XCTAssertEqual(result, .failure(.capabilityNotGranted), method)
@@ -99,6 +101,26 @@ final class PluginHostAPITests: XCTestCase {
         let missing = await api.handle("tabs.open", params: .null)
         XCTAssertEqual(missing, .failure(.invalidParams("tabs.open needs an http or https url")))
         XCTAssertTrue(calls.opened.isEmpty)
+    }
+
+    func testExtensionsListReturnsInventoryFactsOnly() async throws {
+        let inventory = [PluginExtension(profileId: "profile-a", id: "ext-a", name: "Example Extension", version: "1.2", isEnabled: true)]
+        let denied = PluginHostAPI(
+            pluginID: "app.lilo.test.stub", supportDirectory: support, secrets: InMemoryPluginSecretStore(),
+            adapters: PluginHostAdapters(listExtensions: { inventory }), granted: { [] }
+        )
+        let deniedResult = await denied.handle("extensions.list", params: .null)
+        XCTAssertEqual(deniedResult, .failure(.capabilityNotGranted))
+
+        let granted = PluginHostAPI(
+            pluginID: "app.lilo.test.stub", supportDirectory: support, secrets: InMemoryPluginSecretStore(),
+            adapters: PluginHostAdapters(listExtensions: { inventory }), granted: { [.extensionsRead] }
+        )
+        let listed = try await granted.handle("extensions.list", params: .null).get()
+        XCTAssertEqual(listed, .object(["extensions": .array([.object([
+            "profileId": .string("profile-a"), "id": .string("ext-a"), "name": .string("Example Extension"),
+            "version": .string("1.2"), "isEnabled": .bool(true)
+        ])])]))
     }
 
     func testFilesStayInTheSupportFolder() async throws {

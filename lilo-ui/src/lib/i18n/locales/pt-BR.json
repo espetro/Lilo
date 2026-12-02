@@ -1326,6 +1326,7 @@
       "filesPluginDir": "Usar sua própria pasta",
       "storageKV": "Armazenar dados de chave-valor",
       "hooksSession": "Saber quando as conversas de agentes começam, terminam e são salvas",
+      "extensionsRead": "Ver suas extensões instaladas",
       "memoryTranscript": "Ler as suas conversas quando terminam"
     },
     "loadUnpacked": "Carregar plugin descompactado…",

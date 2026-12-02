@@ -1326,6 +1326,7 @@
       "filesPluginDir": "専用のフォルダを使う",
       "storageKV": "キーと値のデータを保存",
       "hooksSession": "エージェントの会話の開始・終了・保存を知る",
+      "extensionsRead": "インストール済み拡張機能を見る",
       "memoryTranscript": "終了した会話を読む"
     },
     "loadUnpacked": "展開済みプラグインを読み込む…",

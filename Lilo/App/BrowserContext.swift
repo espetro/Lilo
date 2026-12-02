@@ -126,6 +126,7 @@ final class BrowserContext {
             settingsStore: settingsStore,
             tabs: PluginTabsAdapter(windows: windows, browserState: browserState)
         )
+        host.listExtensions = { [weak self] in await self?.pluginExtensionInventory() ?? [] }
         host.onChanged = { [weak self, weak host] in
             guard let self else { return }
             Task { @MainActor in
@@ -139,6 +140,17 @@ final class BrowserContext {
         }
         plugins = host
         return host
+    }
+
+    /// Installed browser extensions across profiles, stripped to inventory facts for `extensions:read`.
+    private func pluginExtensionInventory() async -> [PluginExtension] {
+        guard let dbManager,
+              let rows = try? await ExtensionStorage.loadAllByProfile(dbPool: dbManager.globalPool) else { return [] }
+        return rows.keys.sorted().flatMap { profileId in
+            (rows[profileId] ?? []).map {
+                PluginExtension(profileId: profileId, id: $0.id, name: $0.name, version: $0.version, isEnabled: $0.isEnabled)
+            }
+        }
     }
 
     /// ConversationHost sees no plugin types: session hooks go through the one host when it exists.
