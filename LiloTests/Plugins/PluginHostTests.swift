@@ -460,6 +460,82 @@ final class PluginHostTests: XCTestCase {
         await host.stop(id: "app.lilo.test.stub")
     }
 
+    func testBundledTranscriptGrantIsExplicitUntilTheFirstEnable() async throws {
+        try StubPlugin.write(at: bundledRoot.appendingPathComponent("stub"), manifest: [
+            "capabilities": ["hooks:session", "memory:transcript"]
+        ])
+        let (host, _, _) = try makeHost()
+        await host.refresh()
+
+        let rows = await host.pluginRows()
+        var row = try XCTUnwrap(rows.first)
+        XCTAssertEqual(row["approved"] as? Bool, true)
+        XCTAssertEqual(row["grantedCapabilities"] as? [String], ["hooks:session"])
+
+        host.setEnabled(true, for: "app.lilo.test.stub")
+        let enabledRows = await host.pluginRows()
+        row = try XCTUnwrap(enabledRows.first)
+        XCTAssertEqual(row["grantedCapabilities"] as? [String], ["hooks:session", "memory:transcript"])
+    }
+
+    // MARK: - hooks:session
+
+    private func writeHookStub(id: String, folderName: String, capabilities: [String]) throws -> URL {
+        let folder = userRoot.appendingPathComponent(folderName, isDirectory: true)
+        try StubPlugin.write(at: folder, manifest: ["id": id, "capabilities": capabilities])
+        let script = folder.appendingPathComponent("bin/stub.sh")
+        try """
+        #!/bin/sh
+        while IFS= read -r line; do
+            printf '%s\\n' "$line" >> "$(dirname "$0")/../received.log"
+            case "$line" in *'"method":"initialize"'*)
+                id=$(printf '%s' "$line" | sed -n 's/.*"id":\\([0-9][0-9]*\\).*/\\1/p')
+                printf '%s\\n' "{\"jsonrpc\":\"2.0\",\"id\":$id,\"result\":{\"protocolVersion\":1,\"tools\":[]}}" ;;
+            esac
+        done
+        """.write(to: script, atomically: true, encoding: .utf8)
+        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: script.path)
+        return folder
+    }
+
+    func testSessionHooksAreLedgerGradeUnlessTheTranscriptGrantAddsOnlyTheJournalPath() async throws {
+        let plain = try writeHookStub(id: "app.lilo.test.hooks", folderName: "hooks", capabilities: ["hooks:session"])
+        let memory = try writeHookStub(
+            id: "app.lilo.test.memory", folderName: "memory", capabilities: ["hooks:session", "memory:transcript"]
+        )
+        let (host, _, _) = try makeHost()
+        await host.refresh()
+        host.setEnabled(true, for: "app.lilo.test.hooks")
+        host.setEnabled(true, for: "app.lilo.test.memory")
+
+        let journal = root.appendingPathComponent("journal.json")
+        try #"{"log":[]}"#.write(to: journal, atomically: true, encoding: .utf8)
+        await host.emitSessionEvent("session.commit", params: [
+            "conversationId": .string("4C2D2E91-8F72-4C0D-9F6B-3B82421F8BBA"),
+            "agentId": .string("scripted"),
+            "sessionId": .string("session-1"),
+            "entries": .number(7),
+            "checkpoints": .number(2)
+        ], journal: journal)
+
+        var plainLog = "", memoryLog = ""
+        for _ in 0..<100 {
+            plainLog = (try? String(contentsOf: plain.appendingPathComponent("received.log"), encoding: .utf8)) ?? ""
+            memoryLog = (try? String(contentsOf: memory.appendingPathComponent("received.log"), encoding: .utf8)) ?? ""
+            if plainLog.contains("session.commit"), memoryLog.contains("session.commit") { break }
+            try await Task.sleep(nanoseconds: 50_000_000)
+        }
+        XCTAssertTrue(plainLog.contains(#""method":"session.commit""#), plainLog)
+        XCTAssertTrue(plainLog.contains(#""entries":7"#), plainLog)
+        XCTAssertTrue(plainLog.contains(#""conversationId":"4C2D2E91-8F72-4C0D-9F6B-3B82421F8BBA""#), plainLog)
+        XCTAssertFalse(plainLog.contains(#""journal""#), plainLog)
+        XCTAssertTrue(memoryLog.contains(#""journal":"\#(journal.path)""#), memoryLog)
+        // Nothing but the path joins the payload: the transcript itself never crosses the wire.
+        XCTAssertFalse(memoryLog.contains(#""log":[]""#), memoryLog)
+        await host.stop(id: "app.lilo.test.hooks")
+        await host.stop(id: "app.lilo.test.memory")
+    }
+
     func testTheBundledConnectorsPluginListsAndAnswersItsTools() async throws {
         // The real plugin folder from the checkout, seen as bundled.
         let repo = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
