@@ -601,6 +601,11 @@
         "description": "Claude Code, Codex, Gemini ve diğer ajanlarla kendi aboneliklerinizle bir sekmede konuşun.",
         "keywords": "ajan yapay zeka ai acp sohbet sor claude codex gemini copilot"
       },
+      "agentProfile": {
+        "title": "Ajan profili",
+        "description": "Ajanlar seçilen profilde çalışır: kendi alanları, çerezleri ve geçmişleriyle, sizinkinden ayrı.",
+        "keywords": "ajan profil alan çerez varsayılan"
+      },
       "agentConversationPlacement": {
         "title": "Konuşma konumu",
         "description": "Soru çubuğundan başlatılan konuşmanın görüneceği yer.",

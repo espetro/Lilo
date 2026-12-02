@@ -601,6 +601,11 @@
         "description": "Talk to Claude Code, Codex, Gemini and other agents in a tab, with your own subscriptions.",
         "keywords": "agent ai acp chat conversation ask claude codex gemini copilot"
       },
+      "agentProfile": {
+        "title": "Agent profile",
+        "description": "Agents work in the chosen profile: their own space, cookies and history there, kept apart from yours.",
+        "keywords": "agent profile space cookies default"
+      },
       "agentConversationPlacement": {
         "title": "Conversation placement",
         "description": "Where a conversation started from the ask bar appears.",

@@ -112,6 +112,7 @@ export type SettingId =
   | "checkExtensionUpdates"
   | "passwordManager"
   | "agentsEnabled"
+  | "agentProfile"
   | "agentConversationPlacement"
   | "agentsNotifyDone"
   | "agentSystemPrompt"
@@ -255,6 +256,7 @@ export const SETTINGS: SettingModel[] = [
   { id: "checkExtensionUpdates", section: "extensions", groupKey: "settings.groups.updates" },
   { id: "passwordManager", section: "extensions", groupKey: "settings.groups.passwords" },
   { id: "agentsEnabled", section: "agents", groupKey: "settings.groups.agentConversations" },
+  { id: "agentProfile", section: "agents", groupKey: "settings.groups.agentConversations", requires: "agentsEnabled" },
   { id: "agentConversationPlacement", section: "agents", groupKey: "settings.groups.agentConversations", requires: "agentsEnabled" },
   { id: "agentsNotifyDone", section: "agents", groupKey: "settings.groups.agentConversations", requires: "agentsEnabled" },
   { id: "agentSystemPrompt", section: "agents", groupKey: "settings.groups.agentConversations", requires: "agentsEnabled" },

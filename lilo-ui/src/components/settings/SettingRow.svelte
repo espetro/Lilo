@@ -1,7 +1,7 @@
 <script lang="ts">
   import LayoutPicker from "./LayoutPicker.svelte";
   import { extensionActions, profileActions, settingsActions, tabActions } from "../../lib/bridge/actions";
-  import { isAgentsSpace } from "../../stores/agents.svelte";
+  import { getAgentsProfileId, isAgentsSpace } from "../../stores/agents.svelte";
   import { getFormatLocale, getLocale, setLocale, t } from "../../lib/i18n/state.svelte";
   import { isSupportedLocale, SUPPORTED_LOCALES } from "../../lib/i18n/translate";
   import { parseSearchEngines } from "../../lib/searchEngineModel";
@@ -9,6 +9,8 @@
     checkExtensionUpdates,
     getExtensionUpdateCheck,
   } from "../../stores/extensions.svelte";
+  import { getProfileById, getProfiles } from "../../stores/profiles.svelte";
+  import { userProfiles } from "./profilesModel";
   import { PASSWORD_MANAGERS } from "../onboarding/onboardingModel";
   import { getExtensions } from "../../stores/extensions.svelte";
   import { startOnboarding } from "../../stores/onboarding.svelte";
@@ -121,6 +123,17 @@
   const blockerStatus = $derived(getContentBlockerStatus());
   const lifecyclePreset = $derived(getSetting("lifecyclePreset", "balanced"));
   const deviceSetup = $derived(getDeviceSetup());
+  // The user's profiles plus the agents' own (the default), which sits last.
+  const agentProfileOptions = $derived.by(() => {
+    if (id !== "agentProfile") return [];
+    const agentsProfileId = getAgentsProfileId();
+    const users = userProfiles(getProfiles(), agentsProfileId);
+    const own = getProfileById(agentsProfileId);
+    return [
+      ...users.map((profile) => ({ value: profile.id, label: profile.name })),
+      ...(own ? [{ value: own.id, label: own.name }] : []),
+    ];
+  });
   const updater = $derived(getUpdaterStatus());
   const updateCheck = $derived(getExtensionUpdateCheck());
   const blockerSites = $derived(id === "blockerSites" ? parseBlockerSites(getSetting("contentBlockerAllowlist", "")) : []);
@@ -280,6 +293,13 @@
       placeholder={t("settings.items.blockerAllowedDomains.placeholder")}
       ariaLabel={title}
       oncommit={(value) => setSetting("contentBlockerAllowedDomains", value.trim())}
+    />
+  {:else if id === "agentProfile"}
+    <UiSelect
+      value={getSetting("agentsProfileId", "") || getAgentsProfileId()}
+      options={agentProfileOptions}
+      ariaLabel={title}
+      onchange={(value) => setSetting("agentsProfileId", value)}
     />
   {:else if id === "agentConversationPlacement"}
     <UiSelect
