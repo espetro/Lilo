@@ -49,8 +49,8 @@ Known-fixed hardening: the wire escapes `/` bug (encode with `.withoutEscapingSl
 | Agent → plugin tools | Claude Code (or any MCP client / ACP conversation) calls a plugin's contributed tool; consent gate applies as for core tools | **Shipped** |
 | Plugin → schedule/tabs | `schedule` capability arms coordinate-backed or in-process timers; fires wake the sidecar; `tabs.open` loads in background | **Shipped** |
 | Plugin → OS/FS | Delegation to coordinate/agents, or the sidecar's own process (self-owned) | Design stance, nothing to build |
-| Plugin → agent session | A plugin drives an ACP conversation or a harness job (e.g. a TODO item that spawns a run) | Phase 4 candidate; only on demonstrated need |
-| Plugin → extensions | `extensions:read` (what's installed, what it may coordinate with); install-with-consent later | Phase 4 candidate; never downward |
+| Plugin → agent session | A plugin drives an ACP conversation or a harness job (e.g. a TODO item that spawns a run) | Deferred in phase 4: no demonstrated need yet; a sidecar can already launch the consent-gated MCP helper when a workflow truly needs it |
+| Plugin → extensions | `extensions:read` (what's installed, what it may coordinate with); install-with-consent later | **Shipped** for read-only inventory; never downward |
 | Extension → plugin | Not built | Deliberate |
 | Plugin ↔ skills | Plugin's `skills/` symlinked into `~/.agents/skills`; any harness discovers them through the standard scan | Phase 1 |
 
@@ -109,9 +109,9 @@ Sequencing: merge the three small upstream security fixes first (`c9bb4a5a`, `66
 
 *Paint, chosen by what phases 1–3 usage actually points at:*
 
-- Plugin → agent session driving (a TODO item that spawns an agent run) — the highest-value seam, the highest trust cost, decided against real use.
-- `extensions:read` and consent-gated extension curation.
-- Per-plugin context-cost + last-used readout in the manager (decision 7) — cheap, and it becomes the ecosystem's quality signal.
+- Plugin → agent session driving (a TODO item that spawns an agent run) — deferred: phases 1–3 have no real-use signal yet, and the sidecar can already launch the consent-gated MCP helper when a workflow truly needs it. Revisit only when that workflow exists.
+- `extensions:read` for read-only inventory. Consent-gated extension curation stays a later decision.
+- Per-plugin context-cost + last-used readout in the manager (decision 7): **shipped**. It measures serialized tool-schema and first-frame bytes rather than estimating tokens.
 - Scoped `fs:` capability only if a second plugin demands the same one.
 
 ## What moves out of core, and what never does
