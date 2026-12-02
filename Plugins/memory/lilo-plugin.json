@@ -1,0 +1,87 @@
+{
+  "schemaVersion": 1,
+  "protocolVersion": 1,
+  "id": "app.lilo.memory",
+  "title": "Memory",
+  "version": "1.0.0",
+  "entry": "bin/memory",
+  "capabilities": [
+    "hooks:session",
+    "memory:transcript"
+  ],
+  "contributes": {
+    "tools": [
+      {
+        "name": "memory_search",
+        "description": "Search the shared Markdown memory store through its L0 summaries. Use before user-specific work; empty query lists recent memories.",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "query": {
+              "type": "string",
+              "description": "Words to look for"
+            },
+            "limit": {
+              "type": "number",
+              "description": "Maximum results, 1-20"
+            }
+          }
+        },
+        "consent": "read"
+      },
+      {
+        "name": "memory_read",
+        "description": "Read one full Markdown memory after memory_search finds it.",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "description": "Memory id from memory_search"
+            }
+          },
+          "required": [
+            "id"
+          ]
+        },
+        "consent": "read"
+      },
+      {
+        "name": "memory_write",
+        "description": "Write or update a durable Markdown memory. Use for stable user preferences, facts and outcomes worth remembering; never secrets or ephemeral state.",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "description": "Existing memory id to update; omit for a new memory"
+            },
+            "title": {
+              "type": "string",
+              "description": "Short memory title"
+            },
+            "text": {
+              "type": "string",
+              "description": "Markdown memory body"
+            },
+            "tags": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "description": "A few retrieval tags"
+            }
+          },
+          "required": [
+            "title",
+            "text"
+          ]
+        },
+        "consent": "reversible-write"
+      }
+    ],
+    "skills": [
+      "lilo-memory"
+    ]
+  }
+}
