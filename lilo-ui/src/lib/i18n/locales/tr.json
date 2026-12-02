@@ -1313,7 +1313,7 @@
     "process": "İşlem",
     "stop": "İşlemi durdur",
     "grantTitle": "{name} etkinleştirilsin mi?",
-    "grantMessage": "{name} bu izinleri istiyor. Her birini daha sonra eklentinin ayarlarından geri alabilirsiniz.",
+    "grantMessage": "{name}, etkinleştirildiğinde çalışır. Devam etmeden önce inceleyin; izinleri daha sonra eklenti ayarlarından kaldırabilirsiniz.",
     "grantEnable": "Etkinleştir",
     "capabilities": {
       "schedule": "Zamanlamaya göre çalış",
@@ -1324,6 +1324,24 @@
       "settingsStore": "Kendi ayarlarını sakla",
       "uiSurface": "Kendi panelini göster",
       "filesPluginDir": "Kendi klasörünü kullan"
+    },
+    "loadUnpacked": "Paketten Çıkarılmış Eklentiyi Yükle…",
+    "installURL": "URL'den yükle…",
+    "installURLMessage": "Bir git URL'sinden veya tar arşivinden eklenti yükleyin. İnceleyip etkinleştirene kadar kapalı kalır.",
+    "installURLPlaceholder": "https://example.com/plugin.git",
+    "checksumLabel": "SHA-256 sağlama toplamı (isteğe bağlı)",
+    "developer": "Geliştirici",
+    "grantSettings": "İstenen ayarlar",
+    "secret": "gizli",
+    "entryKinds": {
+      "script": "Betik, sizin yetkinizle çalışır",
+      "binary": "İkili dosya, sizin yetkinizle çalışır"
+    },
+    "errors": {
+      "invalidURL": "HTTPS git veya tarball URL'si girin.",
+      "alreadyInstalled": "Bu eklenti zaten yüklü.",
+      "checksumMismatch": "Sağlama toplamı arşivle eşleşmiyor.",
+      "invalidPlugin": "Bu geçerli bir Lilo eklentisi değil."
     }
   },
   "commandBar": {

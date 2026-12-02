@@ -1313,7 +1313,7 @@
     "process": "Processo",
     "stop": "Parar processo",
     "grantTitle": "Ativar {name}?",
-    "grantMessage": "{name} pede estas permissões. Você pode revogar cada uma depois, nos ajustes do plugin.",
+    "grantMessage": "{name} será executado quando ativado. Revise antes de continuar; você pode revogar permissões depois nos ajustes do plugin.",
     "grantEnable": "Ativar",
     "capabilities": {
       "schedule": "Executar em uma programação",
@@ -1324,6 +1324,24 @@
       "settingsStore": "Guardar seus próprios ajustes",
       "uiSurface": "Mostrar um painel próprio",
       "filesPluginDir": "Usar sua própria pasta"
+    },
+    "loadUnpacked": "Carregar plugin descompactado…",
+    "installURL": "Instalar de URL…",
+    "installURLMessage": "Instale um plugin de uma URL git ou tarball. Ele permanece desativado até você revisar e ativar.",
+    "installURLPlaceholder": "https://example.com/plugin.git",
+    "checksumLabel": "Soma de verificação SHA-256 (opcional)",
+    "developer": "Desenvolvimento",
+    "grantSettings": "Ajustes solicitados",
+    "secret": "secreto",
+    "entryKinds": {
+      "script": "Script, executa como você",
+      "binary": "Binário, executa como você"
+    },
+    "errors": {
+      "invalidURL": "Digite uma URL HTTPS de git ou tarball.",
+      "alreadyInstalled": "Este plugin já está instalado.",
+      "checksumMismatch": "A soma de verificação não corresponde ao arquivo.",
+      "invalidPlugin": "Este não é um plugin Lilo válido."
     }
   },
   "commandBar": {

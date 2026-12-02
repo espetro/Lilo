@@ -7,7 +7,8 @@ const receive = (msg: Record<string, unknown>): void => (globalThis as unknown a
 
 const plugin = (id: string, overrides: Record<string, unknown> = {}) => ({
 	id, title: id, version: "1.0.0", enabled: false, running: false, capabilities: [], grantedCapabilities: [],
-	settings: [], settingValues: {}, supportDir: `/Users/example/Plugins/${id}`, ...overrides,
+	settings: [], settingValues: {}, supportDir: `/Users/example/Plugins/${id}`,
+	bundled: false, approved: true, entry: "bin/plugin.sh", entryKind: "script", ...overrides,
 });
 
 async function setup() {
@@ -114,6 +115,35 @@ test("settings, revocation, Finder and Stop go to the host under the contract's 
 		{ action: "showPluginInFinder", payload: { id: "a" } },
 		{ action: "stopPlugin", payload: { id: "a" } },
 	]);
+});
+
+
+test("install and reload commands use the contract names, and URL installs stay single-flight", async () => {
+	const { posted, store } = await setup();
+	store.loadUnpackedPlugin();
+	store.reloadPlugin("a");
+	store.installPluginFromURL(" https://example.com/plugin.git ", " abc123 ");
+	assert.equal(store.isPluginInstallingURL(), true);
+	store.installPluginFromURL("https://example.com/other.git", "");
+	assert.deepEqual(posted, [
+		{ action: "loadUnpackedPlugin", payload: {} },
+		{ action: "reloadPlugin", payload: { id: "a" } },
+		{ action: "installPluginFromURL", payload: { url: "https://example.com/plugin.git", sha256: "abc123" } },
+	]);
+
+	receive({ event: "pluginInstallFinished", action: "url", ok: false, code: "checksumMismatch", detail: "archive differs" });
+	assert.equal(store.isPluginInstallingURL(), false);
+	assert.deepEqual(store.getPluginInstallError(), { code: "checksumMismatch", detail: "archive differs" });
+
+	receive({ event: "pluginInstallFinished", action: "unpacked", ok: false, code: "cancelled" });
+	assert.deepEqual(store.getPluginInstallError(), { code: "checksumMismatch", detail: "archive differs" });
+
+	const succeeded = store.getPluginInstallSucceeded();
+	store.installPluginFromURL("https://example.com/plugin.tar.gz", "");
+	assert.equal(store.getPluginInstallError(), null);
+	receive({ event: "pluginInstallFinished", action: "url", ok: true, pluginID: "com.example.plugin" });
+	assert.equal(store.isPluginInstallingURL(), false);
+	assert.equal(store.getPluginInstallSucceeded(), succeeded + 1);
 });
 
 test("a revocation shows once the host reports it: the capability stays asked for, no longer granted", async () => {
