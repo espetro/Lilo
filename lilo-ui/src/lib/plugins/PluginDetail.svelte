@@ -6,6 +6,7 @@
   import UiListRow from "../../components/ui/UiListRow.svelte";
   import { t } from "../i18n/state.svelte";
   import {
+    reloadPlugin,
     revokePluginCapability,
     setPluginSetting,
     showPluginInFinder,
@@ -40,6 +41,7 @@
       {/snippet}
       {#snippet action()}
         {#if plugin.running}<UiBadge tone="success">{t("plugins.running")}</UiBadge>{/if}
+        {#if !plugin.bundled}<UiBadge tone="accent">{t("plugins.developer")}</UiBadge>{/if}
         <PluginSwitch {plugin} {onenable} />
       {/snippet}
     </UiListRow>
@@ -93,6 +95,11 @@
   {/if}
 
   <UiInsetList>
+    <UiListRow title={t("nav.reload")} description={plugin.entry}>
+      {#snippet action()}
+        <UiButton onclick={() => reloadPlugin(plugin.id)}>{t("nav.reload")}</UiButton>
+      {/snippet}
+    </UiListRow>
     <UiListRow title={t("plugins.folder")} description={plugin.supportDir}>
       {#snippet action()}
         <UiButton onclick={() => showPluginInFinder(plugin.id)}>{t("downloadsPanel.showInFinder")}</UiButton>

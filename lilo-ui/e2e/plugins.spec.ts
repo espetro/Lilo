@@ -45,7 +45,7 @@ test("enabling a plugin shows its permissions once; Cancel enables nothing", asy
 
 	const sheet = page.getByRole("dialog", { name: "Enable Reading List?" });
 	await expect(sheet).toBeVisible();
-	await expect(sheet.getByRole("listitem")).toHaveText(["Read page content", "Act on pages (asks first)", "Use its own folder"]);
+	await expect(sheet.locator(".grant-permissions li")).toHaveText(["Read page content", "Act on pages (asks first)", "Use its own folder"]);
 	await sheet.getByRole("button", { name: "Cancel" }).click();
 	await expect(sheet).toHaveCount(0);
 	await expect(toggle).not.toBeChecked();
@@ -123,7 +123,7 @@ test("a permission is revoked on its own, and enabling again asks for that one o
 	await flip(page, "Enable Automations");
 	await flip(page, "Enable Automations");
 	const sheet = page.getByRole("dialog", { name: "Enable Automations?" });
-	await expect(sheet.getByRole("listitem")).toHaveText(["Read your tabs"]);
+	await expect(sheet.locator(".grant-permissions li")).toHaveText(["Read your tabs"]);
 });
 
 test("Show in Finder and Stop Process act on the plugin; Stop shows only while it runs", async ({ page }) => {
@@ -136,6 +136,35 @@ test("Show in Finder and Stop Process act on the plugin; Stop shows only while i
 	await page.getByRole("button", { name: "Stop Process" }).click();
 	expect(await commands(page, "stopPlugin")).toEqual([{ id: "com.example.automations" }]);
 	await expect(page.getByRole("button", { name: "Stop Process" })).toHaveCount(0);
+});
+
+
+test("the manager installs from a URL with an optional checksum", async ({ page }) => {
+	await openPlugins(page);
+	await page.getByRole("button", { name: "Install from URL…" }).click();
+	const sheet = page.getByRole("dialog", { name: "Install from URL…" });
+	await sheet.getByRole("textbox", { name: "Install from URL…" }).fill("https://example.com/plugin.tar.gz");
+	await sheet.getByRole("textbox", { name: "SHA-256 checksum (optional)" }).fill("abc123");
+	await sheet.getByRole("button", { name: "Install" }).click();
+	expect(await commands(page, "installPluginFromURL")).toEqual([
+		{ url: "https://example.com/plugin.tar.gz", sha256: "abc123" },
+	]);
+});
+
+test("Load Unpacked uses the native picker command and Reload reaches the host", async ({ page }) => {
+	await openPlugins(page);
+	await page.getByRole("button", { name: "Load Unpacked…" }).click();
+	expect(await commands(page, "loadUnpackedPlugin")).toEqual([{}]);
+
+	await row(page, "Automations").locator(".row-main").click();
+	await page.getByRole("button", { name: "Reload" }).click();
+	expect(await commands(page, "reloadPlugin")).toEqual([{ id: "com.example.automations" }]);
+});
+
+test("user-root plugins carry the developer badge and bundled ones do not", async ({ page }) => {
+	await openPlugins(page);
+	await expect(row(page, "Automations").getByText("Developer")).toHaveCount(0);
+	await expect(row(page, "Reading List").getByText("Developer")).toBeVisible();
 });
 
 test("the switches and rows are reachable from the keyboard", async ({ page }) => {

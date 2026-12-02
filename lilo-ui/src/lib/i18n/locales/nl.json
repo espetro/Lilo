@@ -1313,7 +1313,7 @@
     "process": "Proces",
     "stop": "Stop proces",
     "grantTitle": "{name} inschakelen?",
-    "grantMessage": "{name} vraagt deze rechten. Je kunt ze later elk afzonderlijk intrekken in de instellingen van de plugin.",
+    "grantMessage": "{name} wordt uitgevoerd zodra het is ingeschakeld. Beoordeel het voordat je doorgaat; machtigingen kun je later intrekken in de plugin-instellingen.",
     "grantEnable": "Inschakelen",
     "capabilities": {
       "schedule": "Volgens een schema draaien",
@@ -1324,6 +1324,24 @@
       "settingsStore": "Eigen instellingen bewaren",
       "uiSurface": "Een eigen paneel tonen",
       "filesPluginDir": "Een eigen map gebruiken"
+    },
+    "loadUnpacked": "Uitgepakte plugin laden…",
+    "installURL": "Installeer vanaf URL…",
+    "installURLMessage": "Installeer een plugin vanaf een git-URL of tar-archief. Hij blijft uitgeschakeld tot je hem beoordeelt en inschakelt.",
+    "installURLPlaceholder": "https://example.com/plugin.git",
+    "checksumLabel": "SHA-256-checksum (optioneel)",
+    "developer": "Ontwikkeling",
+    "grantSettings": "Gevraagde instellingen",
+    "secret": "geheim",
+    "entryKinds": {
+      "script": "Script, wordt als jou uitgevoerd",
+      "binary": "Binair bestand, wordt als jou uitgevoerd"
+    },
+    "errors": {
+      "invalidURL": "Voer een HTTPS-git- of tarball-URL in.",
+      "alreadyInstalled": "Deze plugin is al geïnstalleerd.",
+      "checksumMismatch": "De checksum komt niet overeen met het archief.",
+      "invalidPlugin": "Dit is geen geldige Lilo-plugin."
     }
   },
   "commandBar": {

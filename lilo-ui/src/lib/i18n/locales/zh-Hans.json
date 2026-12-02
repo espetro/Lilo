@@ -1313,7 +1313,7 @@
     "process": "进程",
     "stop": "停止进程",
     "grantTitle": "启用 {name}?",
-    "grantMessage": "{name} 请求以下权限。你之后可以在插件的设置中逐项撤销。",
+    "grantMessage": "启用后{name}就会运行。继续前请检查；之后可在插件设置中撤销权限。",
     "grantEnable": "启用",
     "capabilities": {
       "schedule": "按计划运行",
@@ -1324,6 +1324,24 @@
       "settingsStore": "保存自己的设置",
       "uiSurface": "显示自己的面板",
       "filesPluginDir": "使用自己的文件夹"
+    },
+    "loadUnpacked": "载入解压缩的插件…",
+    "installURL": "从 URL 安装…",
+    "installURLMessage": "从 git URL 或 tar 归档安装插件。在你检查并启用之前，它会保持停用。",
+    "installURLPlaceholder": "https://example.com/plugin.git",
+    "checksumLabel": "SHA-256 校验和（可选）",
+    "developer": "开发",
+    "grantSettings": "请求的设置",
+    "secret": "密钥",
+    "entryKinds": {
+      "script": "脚本，以你的身份运行",
+      "binary": "二进制文件，以你的身份运行"
+    },
+    "errors": {
+      "invalidURL": "输入 HTTPS git 或 tarball URL。",
+      "alreadyInstalled": "此插件已安装。",
+      "checksumMismatch": "校验和与归档不匹配。",
+      "invalidPlugin": "这不是有效的 Lilo 插件。"
     }
   },
   "commandBar": {

@@ -1313,7 +1313,7 @@
     "process": "行程",
     "stop": "停止行程",
     "grantTitle": "啟用 {name}?",
-    "grantMessage": "{name} 要求以下權限。你之後可以在外掛程式的設定中逐項撤銷。",
+    "grantMessage": "啟用後{name}就會執行。繼續前請檢查；之後可在外掛設定中撤銷權限。",
     "grantEnable": "啟用",
     "capabilities": {
       "schedule": "依排程執行",
@@ -1324,6 +1324,24 @@
       "settingsStore": "儲存自己的設定",
       "uiSurface": "顯示自己的面板",
       "filesPluginDir": "使用自己的資料夾"
+    },
+    "loadUnpacked": "載入未封裝的外掛…",
+    "installURL": "從 URL 安裝…",
+    "installURLMessage": "從 git URL 或 tar 封存安裝外掛。在你檢查並啟用之前，它會保持停用。",
+    "installURLPlaceholder": "https://example.com/plugin.git",
+    "checksumLabel": "SHA-256 校驗碼（可選）",
+    "developer": "開發",
+    "grantSettings": "要求的設定",
+    "secret": "密鑰",
+    "entryKinds": {
+      "script": "Script，以你的身分執行",
+      "binary": "二進位檔，以你的身分執行"
+    },
+    "errors": {
+      "invalidURL": "輸入 HTTPS git 或 tarball URL。",
+      "alreadyInstalled": "此外掛已安裝。",
+      "checksumMismatch": "校驗碼與封存不符。",
+      "invalidPlugin": "這不是有效的 Lilo 外掛。"
     }
   },
   "commandBar": {

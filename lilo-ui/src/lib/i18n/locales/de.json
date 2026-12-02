@@ -1313,7 +1313,7 @@
     "process": "Prozess",
     "stop": "Prozess stoppen",
     "grantTitle": "{name} aktivieren?",
-    "grantMessage": "{name} fragt diese Berechtigungen an. Du kannst jede später in den Einstellungen des Plugins widerrufen.",
+    "grantMessage": "{name} läuft, sobald es aktiviert ist. Prüfe es vorher; Berechtigungen kannst du später in den Plugin-Einstellungen widerrufen.",
     "grantEnable": "Aktivieren",
     "capabilities": {
       "schedule": "Nach Zeitplan ausführen",
@@ -1324,6 +1324,24 @@
       "settingsStore": "Eigene Einstellungen speichern",
       "uiSurface": "Eigenes Fenster zeigen",
       "filesPluginDir": "Eigenen Ordner nutzen"
+    },
+    "loadUnpacked": "Entpacktes Plugin laden…",
+    "installURL": "Von URL installieren…",
+    "installURLMessage": "Installiere ein Plugin von einer Git-URL oder einem Tar-Archiv. Es bleibt deaktiviert, bis du es prüfst und aktivierst.",
+    "installURLPlaceholder": "https://example.com/plugin.git",
+    "checksumLabel": "SHA-256-Prüfsumme (optional)",
+    "developer": "Entwicklung",
+    "grantSettings": "Angefragte Einstellungen",
+    "secret": "geheim",
+    "entryKinds": {
+      "script": "Skript, läuft mit deinen Rechten",
+      "binary": "Binärdatei, läuft mit deinen Rechten"
+    },
+    "errors": {
+      "invalidURL": "Gib eine HTTPS-Git- oder Tarball-URL ein.",
+      "alreadyInstalled": "Dieses Plugin ist bereits installiert.",
+      "checksumMismatch": "Die Prüfsumme passt nicht zum Archiv.",
+      "invalidPlugin": "Dies ist kein gültiges Lilo-Plugin."
     }
   },
   "commandBar": {
