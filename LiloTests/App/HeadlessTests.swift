@@ -41,4 +41,51 @@ final class HeadlessTests: XCTestCase {
         XCTAssertFalse(window.collectionBehavior.contains(.transient))
         XCTAssertEqual(NSApp.activationPolicy(), policy)
     }
+
+    /// The Settings > Agents "keep the host running" switch: with it on, closing the last window
+    /// enters the background host instead of quitting the app.
+    func testClosingTheLastWindowWithTheBackgroundHostEnabledEntersHeadless() async throws {
+        let context = try await TemporaryBrowserContext()
+        let profileId = try context.context.profileManager!.createProfile(name: "P").id
+        let space = try context.context.spaceManager!.createSpace(name: "S", profileId: profileId)
+        let controller = makeTestWindow(context.context, showing: space.id, size: NSSize(width: 800, height: 600))
+        addTeardownBlock { @MainActor in
+            context.tearDown()
+        }
+
+        // Off: closing the window goes through, and AppKit would quit the app.
+        XCTAssertNil(context.context.settingsStore?.get(Headless.keepRunningKey))
+        XCTAssertTrue(controller.windowShouldClose(controller.window!))
+        XCTAssertFalse(Headless.isOn)
+
+        // With both switches on, the window hides instead of closing.
+        context.context.settingsStore?.set("agentControlEnabled", value: "true")
+        context.context.settingsStore?.set(Headless.keepRunningKey, value: "true")
+        XCTAssertFalse(controller.windowShouldClose(controller.window!))
+        XCTAssertTrue(Headless.isOn)
+        XCTAssertEqual(controller.window!.alphaValue, 0)
+        XCTAssertTrue(controller.window!.ignoresMouseEvents)
+
+        Headless.leave(revealing: [])
+        XCTAssertFalse(Headless.isOn)
+    }
+
+    /// A second window closes normally even with the host running in the background.
+    func testTheBackgroundHostSwitchOnlyHoldsTheLastWindow() async throws {
+        let context = try await TemporaryBrowserContext()
+        let profileId = try context.context.profileManager!.createProfile(name: "P").id
+        let space = try context.context.spaceManager!.createSpace(name: "S", profileId: profileId)
+        let first = makeTestWindow(context.context, showing: space.id, size: NSSize(width: 800, height: 600))
+        let second = makeTestWindow(context.context, showing: space.id, size: NSSize(width: 800, height: 600))
+        addTeardownBlock { @MainActor in
+            context.tearDown()
+        }
+        context.context.settingsStore?.set("agentControlEnabled", value: "true")
+        context.context.settingsStore?.set(Headless.keepRunningKey, value: "true")
+
+        XCTAssertTrue(first.windowShouldClose(first.window!), "another window still serves the user")
+        XCTAssertFalse(Headless.isOn)
+        XCTAssertTrue(second.windowShouldClose(second.window!))
+        XCTAssertFalse(Headless.isOn)
+    }
 }

@@ -298,6 +298,24 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
         QuitSource.log()
+        // A script or an agent's quit Apple Event keeps the background agent host serving instead of killing
+        // it; only the user's ⌘Q, a menu or Dock click, or a system-initiated quit (logout, restart, shutdown)
+        // goes through. Every window conceals rather than closes, so opening Lilo again brings it back.
+        let settings = browserContext.settingsStore
+        let quitReason = NSAppleEventManager.shared().currentAppleEvent?.attributeDescriptor(forKeyword: kAEQuitReason)?.enumCodeValue
+        if settings?.get("agentControlEnabled") == "true", settings?.get(Headless.keepRunningKey) == "true", quitReason == nil,
+           !QuitSource.isUserInitiatedQuit(
+            eventType: NSApp.currentEvent?.type,
+            isQuitKey: NSApp.currentEvent.map { $0.type == .keyDown && $0.charactersIgnoringModifiers?.lowercased() == "q" } ?? false) {
+            QuitSource.logger.notice("Declined an external quit to keep the background agent host running")
+            let windows = browserContext.windows.windows.compactMap(\.window)
+            if Headless.isOn {
+                windows.forEach(Headless.conceal)
+            } else if let window = windows.last {
+                Headless.enter(concealing: window)
+            }
+            return .terminateCancel
+        }
         // Windows AppKit closes on the way out must reopen next launch.
         browserContext.saveWindowsNow()
         browserContext.isQuitting = true
