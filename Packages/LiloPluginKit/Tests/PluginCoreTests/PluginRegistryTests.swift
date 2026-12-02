@@ -42,6 +42,21 @@ final class PluginRegistryTests: XCTestCase {
         XCTAssertNil(rejected.manifest)
     }
 
+
+    func testFollowsALoadedUnpackedSymlink() async throws {
+        let external = root.appendingPathComponent("external", isDirectory: true)
+        try StubPlugin.write(at: external)
+        try FileManager.default.createSymbolicLink(
+            at: userRoot.appendingPathComponent("linked"),
+            withDestinationURL: external
+        )
+
+        let result = await registry().rescan()
+        let record = try XCTUnwrap(result.records.first)
+        XCTAssertEqual(record.id, "app.lilo.test.stub")
+        XCTAssertEqual(record.folder.standardizedFileURL, external.standardizedFileURL)
+    }
+
     func testUserPluginShadowsBundledWithSameID() async throws {
         try StubPlugin.write(at: bundledRoot.appendingPathComponent("bundled-stub"), manifest: ["title": "Bundled"])
         try StubPlugin.write(at: userRoot.appendingPathComponent("user-stub"), manifest: ["title": "User"])
