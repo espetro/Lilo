@@ -157,7 +157,7 @@ test("Load Unpacked uses the native picker command and Reload reaches the host",
 	expect(await commands(page, "loadUnpackedPlugin")).toEqual([{}]);
 
 	await row(page, "Automations").locator(".row-main").click();
-	await page.getByRole("button", { name: "Reload" }).click();
+	await page.getByRole("main").getByRole("button", { name: "Reload" }).click();
 	expect(await commands(page, "reloadPlugin")).toEqual([{ id: "com.example.automations" }]);
 });
 
