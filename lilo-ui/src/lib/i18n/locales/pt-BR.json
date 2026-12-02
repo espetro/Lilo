@@ -601,6 +601,11 @@
         "description": "Converse com Claude Code, Codex, Gemini e outros agentes em uma aba, com suas próprias assinaturas.",
         "keywords": "agente ia acp chat conversa perguntar claude codex gemini copilot"
       },
+      "agentProfile": {
+        "title": "Perfil dos agentes",
+        "description": "Os agentes trabalham no perfil escolhido: com seu próprio espaço, cookies e histórico, separados dos seus.",
+        "keywords": "perfil agente espaço cookies padrão"
+      },
       "agentConversationPlacement": {
         "title": "Posição das conversas",
         "description": "Onde aparece uma conversa iniciada na barra Perguntar.",

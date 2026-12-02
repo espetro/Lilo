@@ -601,6 +601,11 @@
         "description": "在分頁中與 Claude Code、Codex、Gemini 等代理程式對話，使用你自己的訂閱。",
         "keywords": "代理程式 AI ACP 聊天 對話 詢問 Claude Codex Gemini Copilot"
       },
+      "agentProfile": {
+        "title": "智慧代理設定檔",
+        "description": "智慧代理在所選設定檔中工作：使用專屬的空間、Cookie 與瀏覽記錄，與你的互不相连。",
+        "keywords": "智慧代理 設定檔 空間 Cookie 預設"
+      },
       "agentConversationPlacement": {
         "title": "對話位置",
         "description": "從提問列啟動的對話顯示的位置。",
