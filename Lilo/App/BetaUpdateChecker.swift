@@ -119,8 +119,8 @@ final class BetaUpdateChecker {
         guard parts.count == 3, parts[0].count > 1 else { return nil }
         let date = parts[1], iteration = parts[2]
         let digits = date.filter(\.isNumber)
-        guard digits.count == 8, date.count == 10, date[date.index(date.startIndex, offsetBy: 4)] == "-",
-              date[date.index(date.startIndex, offsetBy: 7)] == "-", !iteration.isEmpty,
+        guard digits.count == 8, date.count == 10, date[date.index(date.startIndex, offsetBy: 4)] == ".",
+              date[date.index(date.startIndex, offsetBy: 7)] == ".", !iteration.isEmpty,
               iteration.allSatisfy(\.isNumber), let iteration = Int(iteration), (0...99).contains(iteration),
               let number = Int(digits) else { return nil }
         let year = number / 10000, month = number / 100 % 100, day = number % 100
