@@ -77,7 +77,7 @@ Sequencing: merge the three small upstream security fixes first (`c9bb4a5a`, `66
 
 - Manager UX: **Load unpacked** (folder picker), **Install from URL** (git/tarball, checksum-verified when the source supplies a digest), per-plugin **Reload** (the fingerprint-diff rescan already detects changes — expose it), developer badge for user-root plugins.
 - Installs land disabled in a review state. Enabling requires the same kind of approval check Lilo and Chrome extensions already use: capabilities in plain language, what runs as you, entry binary type, and any requested settings or secrets. A checksum proves integrity against its source, not trustworthiness; the approval act is the trust decision while no registry exists.
-- Ecosystem: the catalog repo (`espetro/lilo-plugins`) with Connectors moved out of the bundle as its first entry.
+- Ecosystem: the catalog repo (`espetro/lilo-plugins`) with Connectors published as its first installable entry. The bundled copy stays for now as a reference implementation because the settings app-connection rows still read its harness catalog; removing it is the later HarnessDefinition extraction, not part of the install door.
 - *Gate:* a third-party plugin installed and used without touching the Lilo repo.
 
 ### Phase 1 — skills and state
