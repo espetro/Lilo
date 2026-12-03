@@ -1,0 +1,13 @@
+{
+  "type": "column",
+  "children": [
+    { "type": "text", "text": "No tasks yet." },
+    {
+      "type": "row",
+      "children": [
+        { "type": "input", "name": "task", "placeholder": "Add a task", "action": "add" },
+        { "type": "button", "title": "Add", "action": "add" }
+      ]
+    }
+  ]
+}

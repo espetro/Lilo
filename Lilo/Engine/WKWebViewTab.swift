@@ -56,6 +56,12 @@ final class WKWebViewTab: NSObject {
         /// Open a right-clicked link in a freshly created ephemeral private space and switch to it.
         func tab(_ tab: WKWebViewTab, openLinkInNewPrivateSpace url: URL)
         func tab(_ tab: WKWebViewTab, openLinkInNewWindow url: URL)
+        /// Open a right-clicked link in a split view beside the tab, or in a Little window.
+        func tab(_ tab: WKWebViewTab, openLinkInSplitView url: URL)
+        func tab(_ tab: WKWebViewTab, openLinkInLittleWindow url: URL)
+        /// Whether the link menu offers those two items for this tab.
+        func tabOffersSplitView(_ tab: WKWebViewTab) -> Bool
+        func tabOffersLittleWindow(_ tab: WKWebViewTab) -> Bool
         /// Names the search engine in the page's context menu.
         var searchEngineName: String { get }
         /// Opens the default search engine's results for `text` in a new tab.
@@ -92,6 +98,8 @@ final class WKWebViewTab: NSObject {
         func tabRequestsForeground(_ tab: WKWebViewTab)
         /// A call outside activation resumed this frozen tab.
         func tabDidWake(_ tab: WKWebViewTab)
+        /// The page was suspended in place or resumed.
+        func tab(_ tab: WKWebViewTab, didUpdateSleeping isSleeping: Bool)
         /// The page handed us raw bytes to save to a file (blob/canvas export).
         func tab(_ tab: WKWebViewTab, saveData data: Data, suggestedFilename: String, mimeType: String, originatingURL: URL)
         /// The user asked to bookmark the current page (page context menu / Cmd+D).
@@ -253,6 +261,8 @@ final class WKWebViewTab: NSObject {
         onOpenInNewTab: { [weak self] url in if let self { delegate?.tab(self, didCreateNewTab: url, inBackground: true) } },
         onOpenInPrivateSpace: { [weak self] url in if let self { delegate?.tab(self, openLinkInNewPrivateSpace: url) } },
         onOpenInNewWindow: { [weak self] url in if let self { delegate?.tab(self, openLinkInNewWindow: url) } },
+        onOpenInSplitView: { [weak self] url in if let self { delegate?.tab(self, openLinkInSplitView: url) } },
+        onOpenInLittleWindow: { [weak self] url in if let self { delegate?.tab(self, openLinkInLittleWindow: url) } },
         onTogglePiP: { [weak self] in self?.togglePictureInPicture() },
         onBookmark: { [weak self] in if let self { delegate?.tabRequestsBookmark(self) } },
         onHideElement: { [weak self] in if let self { delegate?.tabRequestsHideElement(self) } },
@@ -642,6 +652,7 @@ final class WKWebViewTab: NSObject {
         guard !isFrozen, lentToExtensionAt.map({ now.timeIntervalSince($0) >= 2 }) ?? true else { return }
         isFrozen = true
         freezer.freeze(webView)
+        delegate?.tab(self, didUpdateSleeping: true)
         if let adapter = tabManager?.tabAdapter(for: id) { tabManager?.reportExtensionTabChange(of: adapter, ["frozen"]) }
     }
 
@@ -650,6 +661,7 @@ final class WKWebViewTab: NSObject {
     func resume(completion: @escaping () -> Void = {}) {
         guard isFrozen, !isPageLost else { return completion() }
         isFrozen = false
+        delegate?.tab(self, didUpdateSleeping: false)
         if let adapter = tabManager?.tabAdapter(for: id) { tabManager?.reportExtensionTabChange(of: adapter, ["frozen"]) }
         freezer.resume(webView) { [weak self] in
             self?.capturePageColorIfStale()
@@ -1695,6 +1707,10 @@ extension WKWebViewTab.Delegate {
     func tab(_ tab: WKWebViewTab, openAgentPopupWith configuration: WKWebViewConfiguration, url: URL?) -> WKWebView? { nil }
     func tab(_ tab: WKWebViewTab, openLinkInNewPrivateSpace url: URL) {}
     func tab(_ tab: WKWebViewTab, openLinkInNewWindow url: URL) {}
+    func tab(_ tab: WKWebViewTab, openLinkInSplitView url: URL) {}
+    func tab(_ tab: WKWebViewTab, openLinkInLittleWindow url: URL) {}
+    func tabOffersSplitView(_ tab: WKWebViewTab) -> Bool { false }
+    func tabOffersLittleWindow(_ tab: WKWebViewTab) -> Bool { false }
     var searchEngineName: String { "Google" }
     func tab(_ tab: WKWebViewTab, searchWebFor text: String) {}
     var imageSearchEngineName: String { "Google Lens" }
@@ -1721,6 +1737,7 @@ extension WKWebViewTab.Delegate {
     func tab(_ tab: WKWebViewTab, didHoverLink href: String?) {}
     func tabRequestsForeground(_ tab: WKWebViewTab) {}
     func tabDidWake(_ tab: WKWebViewTab) {}
+    func tab(_ tab: WKWebViewTab, didUpdateSleeping isSleeping: Bool) {}
     func tab(_ tab: WKWebViewTab, saveData data: Data, suggestedFilename: String, mimeType: String, originatingURL: URL) {}
     func tabRequestsBookmark(_ tab: WKWebViewTab) {}
     var hidesElements: Bool { false }
@@ -1854,7 +1871,9 @@ extension WKWebViewTab: WKNavigationDelegate {
             return .cancel
         }
 
-        if isMainFrame, navigationAction.navigationType == .linkActivated, let url, url.scheme == "https" || url.scheme == "http",
+        // Shift-click peeks a link in any frame, as Command-click opens one; a pinned tab's own peeks are the page's links.
+        if isMainFrame || navigationAction.modifierFlags.contains(.shift),
+           navigationAction.navigationType == .linkActivated, let url, url.scheme == "https" || url.scheme == "http",
            delegate?.tab(self, peeksLink: url, modifierFlags: navigationAction.modifierFlags) == true {
             return .cancel
         }
@@ -2471,7 +2490,7 @@ extension WKWebViewTab: WKUIDelegate {
             let linkURL = unsafe ContextMenuBuilder.linkURL(from: element)
             contextMenuTarget = unsafe (ContextMenuBuilder.frameInfo(from: element), linkURL)
             unsafe adoptExtensionContextMenuItems?(menu)
-            unsafe contextMenuBuilder.build(menu, linkURL: linkURL, imageURL: ContextMenuBuilder.imageURL(from: element) ?? ContextMenuBuilder.mediaURL(from: element), element: element, offersNewWindow: !(delegate?.prefersSingleWindow ?? false), offersHideElement: delegate?.hidesElements ?? false, searchEngineName: delegate?.searchEngineName, imageSearchEngineName: delegate?.imageSearchEngineName)
+            unsafe contextMenuBuilder.build(menu, linkURL: linkURL, imageURL: ContextMenuBuilder.imageURL(from: element) ?? ContextMenuBuilder.mediaURL(from: element), element: element, offersNewWindow: !(delegate?.prefersSingleWindow ?? false), offersSplitView: delegate?.tabOffersSplitView(self) ?? false, offersLittleWindow: delegate?.tabOffersLittleWindow(self) ?? false, offersHideElement: delegate?.hidesElements ?? false, searchEngineName: delegate?.searchEngineName, imageSearchEngineName: delegate?.imageSearchEngineName)
             unsafe completionHandler(menu)
         }
     }

@@ -51,6 +51,10 @@ struct Tab: Sendable, Equatable {
     /// Runtime only: a video of the page is in the system PiP window, so lifecycle never freezes or discards it.
     var isInPictureInPicture = false
     var hasPopup: Bool = false
+    /// Runtime only: one of those popups is a Peek over the page, which the sidebar marks.
+    var hasPeek = false
+    /// Runtime only: the page is suspended in place or its engine was discarded; the sidebar dims the tab.
+    var isSleeping = false
     /// Runtime only: an agent drives this tab, so lifecycle never freezes or discards it.
     var isAgentControlled = false
     /// When capture (mic/camera/screen) last transitioned from on to off. Drives a retention grace
@@ -238,6 +242,10 @@ struct Tab: Sendable, Equatable {
                 put(field, isScreenSharing)
             case .hasPopup:
                 put(field, hasPopup)
+            case .hasPeek:
+                put(field, hasPeek)
+            case .isSleeping:
+                put(field, isSleeping)
             case .hasNavigationError:
                 put(field, hasNavigationError)
             case .navigationErrorCode:
@@ -328,6 +336,8 @@ private struct TabRuntimeState: Equatable, Sendable {
     let isInCall: Bool
     let isInPictureInPicture: Bool
     let hasPopup: Bool
+    let hasPeek: Bool
+    let isSleeping: Bool
     let isAgentControlled: Bool
     let hasNavigationError: Bool; let navigationErrorCode: Int
     let navigationErrorDomain: String; let navigationErrorDescription: String; let navigationErrorURL: String
@@ -359,6 +369,8 @@ private struct TabRuntimeState: Equatable, Sendable {
         isInCall = tab.isInCall
         isInPictureInPicture = tab.isInPictureInPicture
         hasPopup = tab.hasPopup
+        hasPeek = tab.hasPeek
+        isSleeping = tab.isSleeping
         isAgentControlled = tab.isAgentControlled
         hasNavigationError = tab.hasNavigationError; navigationErrorCode = tab.navigationErrorCode
         navigationErrorDomain = tab.navigationErrorDomain; navigationErrorDescription = tab.navigationErrorDescription; navigationErrorURL = tab.navigationErrorURL
@@ -393,6 +405,8 @@ private struct TabRuntimeState: Equatable, Sendable {
         tab.isInCall = isInCall
         tab.isInPictureInPicture = isInPictureInPicture
         tab.hasPopup = hasPopup
+        tab.hasPeek = hasPeek
+        tab.isSleeping = isSleeping
         tab.isAgentControlled = isAgentControlled
         tab.hasNavigationError = hasNavigationError; tab.navigationErrorCode = navigationErrorCode
         tab.navigationErrorDomain = navigationErrorDomain; tab.navigationErrorDescription = navigationErrorDescription; tab.navigationErrorURL = navigationErrorURL
@@ -442,15 +456,16 @@ final class RuntimeOverlayStore {
     /// A discarded engine takes its runtime state along; the favicon's address, still shown, and what the user or an agent
     /// set on the tab (mute, agent control, a pause from the media card) stay for the engine that replaces it.
     func discardRuntimeState(for id: UUID) {
-        guard let state = states[id] else { return }
+        let state = states[id] ?? TabRuntimeState(Tab(id: id))
         var kept = Tab(id: id)
+        kept.isSleeping = true
         kept.faviconURL = state.faviconURL
         kept.isMuted = state.isMuted
         kept.isAgentControlled = state.isAgentControlled
         kept.pausedFromCardAt = state.pausedFromCardAt
         let next = TabRuntimeState(kept)
         guard next != state else { return }
-        states[id] = next == TabRuntimeState(Tab(id: id)) ? nil : next
+        states[id] = next
         version &+= 1
     }
 

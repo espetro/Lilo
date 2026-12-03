@@ -4,6 +4,7 @@
   import URLDisplay from "../urlbar/URLDisplay.svelte";
   import SpacePage from "./SpacePage.svelte";
   import BottomBar from "./BottomBar.svelte";
+  import BackgroundAgentTabs from "./BackgroundAgentTabs.svelte";
   import PipDock from "./PipDock.svelte";
   import MediaCard from "./MediaCard.svelte";
   import UndoToast from "../page/UndoToast.svelte";
@@ -159,6 +160,7 @@
     </div>
 
     <!-- Fixed above the bottom bar: does NOT swipe -->
+    <BackgroundAgentTabs />
     <PipDock />
     {#if meetingCardLoaded}
       {#await import("./MeetingCard.svelte") then card}

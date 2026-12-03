@@ -320,6 +320,11 @@ extension MainWindowController: WKWebViewTab.Delegate {
         if !isLoading { context.hiddenSpaceLifecycle.scheduleHiddenRefreeze() }
     }
 
+    func tab(_ tab: WKWebViewTab, didUpdateSleeping isSleeping: Bool) {
+        updateAndEmit(tab.id) { $0.isSleeping = isSleeping }
+        followOpenerSleep(tab.id, isSleeping: isSleeping)
+    }
+
     func tabDidWake(_ tab: WKWebViewTab) {
         context.hiddenSpaceLifecycle.scheduleHiddenRefreeze()
     }
@@ -440,6 +445,22 @@ extension MainWindowController: WKWebViewTab.Delegate {
         guard let spaceId = tabManager.currentSpaceId else { return }
         context.openWindow(on: spaceId, opening: .urls([url]))
     }
+    func tab(_ tab: WKWebViewTab, openLinkInSplitView url: URL) {
+        guard (tabManager.activeSplit?.layout.paneIds.count ?? 0) < SplitLayout.maxPanes else { return NSSound.beep() }
+        splitURL(url, at: tab.id, side: .edge(vertical: false, before: false))
+    }
+    func tab(_ tab: WKWebViewTab, openLinkInLittleWindow url: URL) {
+        openLittleWindow(url: url, opener: littleWindows[tab.id])
+        NSApp.activate(ignoringOtherApps: true)
+    }
+    func tabOffersSplitView(_ tab: WKWebViewTab) -> Bool {
+        tab.id == tabManager.activeOpenTabId || tabManager.activeSplit?.layout.paneIds.contains(tab.id) == true
+    }
+    /// Never from a private Space: a Little window outlives it and loads in a shared Space's profile.
+    func tabOffersLittleWindow(_ tab: WKWebViewTab) -> Bool {
+        let spaceId = littleWindows[tab.id]?.spaceId ?? tabManager.tab(for: tab.id)?.spaceId
+        return spaceId.flatMap { context.spaceManager?.space(with: $0) }?.isPrivate == false
+    }
     var prefersSingleWindow: Bool { context.settingsStore?.singleWindow == true }
     func tabDidRequestClose(_ tab: WKWebViewTab) {
         if tab.id == sidePanel.engineId { return sidePanel.closePanel() }
@@ -507,7 +528,19 @@ extension MainWindowController: WKWebViewTab.Delegate {
     func sendHoveredLink(_ href: String) {
         guard href != lastHoveredLinkHref else { return }
         lastHoveredLinkHref = href
+        syncLinkModifiers(NSEvent.modifierFlags)
         bridgeRouter.send(event: "hoveredLinkChanged", data: ["href": href])
+    }
+
+    /// Tells the hover-link pill what a click would do. Only while a link is hovered: typing a capital sends nothing.
+    func syncLinkModifiers(_ flags: NSEvent.ModifierFlags) {
+        guard !lastHoveredLinkHref.isEmpty else { return }
+        // Option-click downloads, whatever else is held; Shift alone peeks nothing on an agent's tab.
+        var held = flags.contains(.option) && !flags.contains(.command) ? [] : flags.intersection([.command, .shift])
+        if held == .shift, tabManager.activeEngineTab?.isAgentControlled == true { held = [] }
+        guard held != lastLinkModifiers else { return }
+        lastLinkModifiers = held
+        bridgeRouter.send(event: "linkModifiersChanged", data: ["command": held.contains(.command), "shift": held.contains(.shift)])
     }
 
     /// `host` is what the content blocker's allowed sites hold; `site`, the registrable domain a repeat is told by.

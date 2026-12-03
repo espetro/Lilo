@@ -105,8 +105,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         guard !ProcessInfo.isRunningUnderXCTest else { return }
         StartupMetrics.mark("appDidFinishLaunching")
         #if !DEBUG
-        // Before any window: the copy that relaunches from Applications owns the profiles.
-        if ApplicationsMover.offerMoveIfNeeded() { return }
+        // Before any window: the copy that relaunches from Applications owns the profiles. A background host asks nothing.
+        if !Headless.isOn, ApplicationsMover.offerMoveIfNeeded() { return }
         #endif
         // Launch benchmark seed (scripts/bench_startup.sh): pages opened as if handed over by another app.
         ProcessInfo.processInfo.environment["LILO_BENCH_SEED_URLS"]?.split(separator: "\n")
@@ -137,10 +137,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
         flushPendingExternalURLs()
         didFinishLaunching = true
+        // Registers the companion host with the user's Chromium browsers; idempotent and off the
+        // window path, so a stale manifest after an app move repairs itself in the background.
+        DispatchQueue.global().async { CompanionHostRegistration.registerIfNeeded() }
         Task { await restoreAdditionalWindows() }
         Task {
             guard (try? await browserContext.bootstrap()) != nil else { return }
             applyLittleWindowHotKey()
+            // The unsigned beta's one-shot release-feed check; nothing happens in Sparkle-signed builds.
+            // The settings store answers the channel first, so a Stable pick skips the request.
+            SettingsBridgeHandler.betaUpdateChecker.updateChannel = browserContext.settingsStore?.get("updateChannel") ?? "beta"
+            SettingsBridgeHandler.betaUpdateChecker.startSharedCheck()
             // The cache only paints the first frame: the stored setting wins, so a stale cache heals.
             ThemePreference(stored: browserContext.settingsStore?.get("theme")).apply()
         }
@@ -180,6 +187,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     /// The floating PiP panel joins every Space, so AppKit counts it as a visible window; the Dock click still asks
     /// for a browser window, brought forward unless one already shows on this Space.
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
+        if Headless.isOn {
+            Headless.leave(revealing: browserContext.windows.windows.compactMap(\.window))
+            return false
+        }
         let browserWindowShown = sender.windows.contains { !($0 is NSPanel) && $0.isVisible && $0.isOnActiveSpace }
         guard !browserWindowShown, let window = mainWindowController?.window else { return true }
         window.makeKeyAndOrderFront(nil)
@@ -287,13 +298,29 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
         QuitSource.log()
+        // A script or an agent's quit Apple Event keeps the background agent host serving instead of killing
+        // it; only the user's ⌘Q, a menu or Dock click, or a system-initiated quit (logout, restart, shutdown)
+        // goes through. Every window conceals rather than closes, so opening Lilo again brings it back.
+        let settings = browserContext.settingsStore
+        let quitReason = NSAppleEventManager.shared().currentAppleEvent?.attributeDescriptor(forKeyword: kAEQuitReason)?.enumCodeValue
+        if settings?.get("agentControlEnabled") == "true", settings?.get(Headless.keepRunningKey) == "true", quitReason == nil,
+           !QuitSource.isUserInitiatedQuit(
+            eventType: NSApp.currentEvent?.type,
+            isQuitKey: NSApp.currentEvent.map { $0.type == .keyDown && $0.charactersIgnoringModifiers?.lowercased() == "q" } ?? false) {
+            QuitSource.logger.notice("Declined an external quit to keep the background agent host running")
+            let windows = browserContext.windows.windows.compactMap(\.window)
+            if Headless.isOn {
+                windows.forEach(Headless.conceal)
+            } else if let window = windows.last {
+                Headless.enter(concealing: window)
+            }
+            return .terminateCancel
+        }
         // Windows AppKit closes on the way out must reopen next launch.
         browserContext.saveWindowsNow()
         browserContext.isQuitting = true
         let controller = mainWindowController
         let manager = browserContext.downloadManager
-        // The quit reason of a logout, restart or shutdown names it; a Command-Q carries none.
-        let quitReason = NSAppleEventManager.shared().currentAppleEvent?.attributeDescriptor(forKeyword: kAEQuitReason)?.enumCodeValue
         let reply = terminationReply(
             activeDownloads: manager.activeDownloadCount,
             busyCommands: browserContext.terminalHost.busyCommands,
@@ -426,8 +453,12 @@ extension AppDelegate: UNUserNotificationCenterDelegate {
         let conversationTabId = (userInfo["conversationTabId"] as? String).flatMap(UUID.init(uuidString:))
         let webNotification = userInfo["webNotification"] as? String
         let webTabId = (userInfo["webTabId"] as? String).flatMap(UUID.init(uuidString:))
+        let agentConsentRequestId = userInfo["agentConsentRequestId"] as? String
         let typedReply = (response as? UNTextInputNotificationResponse)?.userText
         Task { @MainActor in
+            if let agentConsentRequestId, actionId == UNNotificationDefaultActionIdentifier {
+                self.browserContext.agentControl.revealConsent(requestId: agentConsentRequestId)
+            }
             if let terminalTabId {
                 if actionId.hasPrefix(UNNotificationCategory.terminalChoicePrefix) {
                     self.mainWindowController?.answerTerminal(terminalTabId, with: String(actionId.dropFirst(UNNotificationCategory.terminalChoicePrefix.count)))
