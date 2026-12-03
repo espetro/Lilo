@@ -321,8 +321,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         browserContext.isQuitting = true
         let controller = mainWindowController
         let manager = browserContext.downloadManager
-        // The quit reason of a logout, restart or shutdown names it; a Command-Q carries none.
-        let quitReason = NSAppleEventManager.shared().currentAppleEvent?.attributeDescriptor(forKeyword: kAEQuitReason)?.enumCodeValue
         let reply = terminationReply(
             activeDownloads: manager.activeDownloadCount,
             busyCommands: browserContext.terminalHost.busyCommands,
