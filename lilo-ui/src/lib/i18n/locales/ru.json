@@ -601,6 +601,11 @@
         "description": "Общайтесь с Claude Code, Codex, Gemini и другими агентами во вкладке, используя свои подписки.",
         "keywords": "агент ии ai acp чат разговор спросить claude codex gemini copilot"
       },
+      "agentProfile": {
+        "title": "Профиль агентов",
+        "description": "Агенты работают в выбранном профиле: со своим пространством, cookie и историей, отдельно от ваших.",
+        "keywords": "профиль агент пространство cookie по умолчанию"
+      },
       "agentConversationPlacement": {
         "title": "Размещение бесед",
         "description": "Где появляется беседа, начатая в строке запроса.",
@@ -1313,6 +1318,7 @@
     "notGranted": "Не разрешено",
     "revoke": "Отозвать",
     "revokeLabel": "Отозвать «{capability}» у «{name}»",
+    "grantLabel": "Разрешить «{capability}» для «{name}»",
     "settings": "Настройки",
     "folder": "Папка плагина",
     "process": "Процесс",

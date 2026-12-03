@@ -365,6 +365,7 @@ export const agentActions = {
 	load: emitEmpty("getAgentActivity"),
 	respond: (requestId: string, granted: boolean, alwaysAllowSite?: string): void =>
 		emit("agentControlResponse", alwaysAllowSite ? { requestId, granted, alwaysAllowSite } : { requestId, granted }),
+	closeBackgroundTab: (id: string): void => emit("closeBackgroundTab", { id }),
 };
 
 export const keepAwakeActions = {

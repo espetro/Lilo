@@ -601,6 +601,11 @@
         "description": "Sprich in einem Tab mit Claude Code, Codex, Gemini und anderen Agenten, mit deinen eigenen Abos.",
         "keywords": "agent ki acp chat unterhaltung fragen claude codex gemini copilot"
       },
+      "agentProfile": {
+        "title": "Agent-Profil",
+        "description": "Agenten arbeiten im gewählten Profil: mit eigenem Space, Cookies und Verlauf dort, getrennt von Ihren.",
+        "keywords": "Agent Profil Space Cookies Standard"
+      },
       "agentConversationPlacement": {
         "title": "Konversationsposition",
         "description": "Wo eine Konversation erscheint, die in der Ask-Leiste gestartet wird.",
@@ -1313,6 +1318,7 @@
     "notGranted": "Nicht erlaubt",
     "revoke": "Widerrufen",
     "revokeLabel": "{capability} für {name} widerrufen",
+    "grantLabel": "{capability} für {name} erlauben",
     "settings": "Einstellungen",
     "folder": "Plugin-Ordner",
     "process": "Prozess",

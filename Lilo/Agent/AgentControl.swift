@@ -229,7 +229,8 @@ final class AgentControl {
                 "clients": clients, "agentsSpaceIds": spaceIds.map(\.uuidString), "agentsProfileId": profileId,
                 "hiddenAgentsSpaceIds": hiddenAgentsSpaceIds.map(\.uuidString).sorted(),
                 "isolatedSpaceIds": sessions.compactMap(\.isolatedSpaceId).map(\.uuidString),
-                "moods": Dictionary(uniqueKeysWithValues: spaceMoods.map { ($0.key.uuidString, $0.value.mood.rawValue) })
+                "moods": Dictionary(uniqueKeysWithValues: spaceMoods.map { ($0.key.uuidString, $0.value.mood.rawValue) }),
+                "backgroundTabs": backgroundAgentTabs()
             ]
             let payload = activity as NSDictionary
             guard payload != sentActivity else { return }

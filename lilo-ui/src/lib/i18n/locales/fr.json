@@ -601,6 +601,11 @@
         "description": "Parlez à Claude Code, Codex, Gemini et d'autres agents dans un onglet, avec vos propres abonnements.",
         "keywords": "agent ia acp chat conversation demander claude codex gemini copilot"
       },
+      "agentProfile": {
+        "title": "Profil des agents",
+        "description": "Les agents travaillent dans le profil choisi : avec leur propre espace, cookies et historique, séparés des vôtres.",
+        "keywords": "profil agent espace cookies par défaut"
+      },
       "agentConversationPlacement": {
         "title": "Emplacement des conversations",
         "description": "Où apparaît une conversation lancée depuis la barre Demander.",
@@ -1313,6 +1318,7 @@
     "notGranted": "Non autorisé",
     "revoke": "Révoquer",
     "revokeLabel": "Révoquer {capability} pour {name}",
+    "grantLabel": "Autoriser {capability} pour {name}",
     "settings": "Réglages",
     "folder": "Dossier du plugin",
     "process": "Processus",

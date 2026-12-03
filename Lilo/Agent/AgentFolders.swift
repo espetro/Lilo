@@ -486,4 +486,35 @@ extension AgentControl {
     private func tabFolder(_ id: UUID, in spaceId: UUID) -> TabFolder? {
         context?.browserState.structuralProjection(forSpace: spaceId)?.folders.first { $0.id == id }
     }
+
+    /// The agent tabs of Agents and isolated spaces no window shows, for the sidebar's background group.
+    /// Only closed tabs and the conversation tab drop out; the user's own tabs of a hidden space count too,
+    /// since the space itself is unreachable.
+    func backgroundAgentTabs() -> [[String: Any]] {
+        guard let context else { return [] }
+        let spaceIds = Set<UUID>(context.settingsStore?.agentsSpaceIds ?? []).union(sessions.compactMap(\.isolatedSpaceId))
+        var rows: [[String: Any]] = []
+        for spaceId in spaceIds {
+            guard let projection = context.browserState.structuralProjection(forSpace: spaceId),
+                  !context.browserState.visibleSpaceIds.contains(spaceId) else { continue }
+            for tab in projection.tabs where !tab.isClosed && tab.kind != .agent {
+                let owner = sessions.first { $0.isAuthorized && agentsSpaceId(of: $0) == spaceId }?.clientName
+                rows.append([
+                    "id": tab.id.uuidString,
+                    "spaceId": spaceId.uuidString,
+                    "title": tab.title.isEmpty ? Tab.placeholderTitle : tab.title,
+                    "host": tab.url?.host() ?? "",
+                    "client": owner ?? ""
+                ])
+            }
+        }
+        return rows
+    }
+
+    /// Closes a background agent tab from the sidebar: the tab's space is hidden, so the window path of
+    /// `closeTab` never applies, but it still routes through it for the engine discard and state close.
+    func closeBackgroundTab(id: UUID) throws {
+        guard let context, let (spaceId, _) = context.browserState.durableTab(for: id) else { return }
+        try closeTab(Tab(id: id, url: nil, spaceId: spaceId))
+    }
 }

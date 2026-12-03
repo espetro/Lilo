@@ -986,4 +986,35 @@ final class AgentFoldersTests: AgentToolTestCase {
         let favicon = shipped?.first { $0["id"] as? String == id.uuidString }?["faviconDataURL"] as? String
         XCTAssertEqual(favicon, context.browserState.durableTab(for: id)?.tab.faviconDataURL)
     }
+
+    func testBackgroundAgentTabsArePublishedAndClosable() async throws {
+        let number = try await newAgentTab()
+        await client.callTool("navigate", ["tabId": number, "url": "https://example.com/"])
+        await pollUntil { self.context.browserState.durableTab(for: try self.tabId(of: number))?.tab.url?.host() == "example.com" }
+        let id = try tabId(of: number)
+        let spaceId = try XCTUnwrap(agentsSpaceId)
+
+        // The Agents space is hidden while the window shows another: the tab reaches the sidebar as background.
+        let recorder = BridgeEventRecorder(window.bridgeRouter)
+        control.publishActivity()
+        let activities = recorder.data("agentActivity")
+        let activity = try XCTUnwrap(activities.compactMap { $0["backgroundTabs"] as? [[String: Any]] }.last)
+        XCTAssertEqual(activity.map { $0["id"] as? String }, [id.uuidString])
+        XCTAssertEqual(activity.first?["spaceId"] as? String, spaceId.uuidString)
+        XCTAssertEqual(activity.first?["host"] as? String, "example.com")
+        XCTAssertEqual(activity.first?["client"] as? String, "Test Agent")
+
+        // Closing it through the bridge handler drops the parked engine and the tab.
+        let handler = SettingsBridgeHandler(
+            settingsStore: context.settingsStore!, sitePermissionStoreProvider: { nil }, zoomStoreProvider: { nil },
+            historyStoreProvider: { nil }, extensionRegistryProvider: { nil }, dataStoreProvider: { nil }, context: context,
+            bridgeRouter: window.bridgeRouter
+        )
+        _ = await handler.handle(message: try XCTUnwrap(BridgeMessage(dictionary: ["action": "closeBackgroundTab", "payload": ["id": id.uuidString]])))
+        let closed = await pollUntil { self.context.browserState.durableTab(for: id) == nil }
+        XCTAssertTrue(closed, "the tab leaves the state with its engine")
+        let engineGone = await pollUntil { self.context.browserState.engine(tabId: id, spaceId: spaceId) == nil }
+        XCTAssertTrue(engineGone, "the parked engine is dropped, reclaiming its memory")
+    }
+
 }

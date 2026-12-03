@@ -936,6 +936,11 @@
     "newSpace": "New Space",
     "signedInAs": "{space}, signed in as {profile}"
   },
+  "agentTabs": {
+    "background": "Agent tabs, background",
+    "close": "Close tab",
+    "closeAll": "Close all"
+  },
   "sidebar": {
     "resize": "Sidebar width",
     "movedToPosition": "Moved to position {position} of {count}",
