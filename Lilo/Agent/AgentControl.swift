@@ -125,7 +125,9 @@ final class AgentControl {
                 Self.logger.error("agent socket failed to start: \(error.localizedDescription, privacy: .public)")
             }
         } else {
-            stopAll()
+            // At quit the sockets die with the process: ending the sessions would delete their tabs and
+            // wipe the profile, which the next launch needs intact. The Settings switch still ends them.
+            if context?.isTerminating != true { stopAll() }
             server?.stop()
             server = nil
         }
@@ -644,6 +646,10 @@ final class AgentControl {
         for request in closing.requests.values { request.cancel() }
         if closing.isAuthorized { markSeen(closing.clientName) }
         context?.powerKeeper.terminalEnded(closing.id)
+        // A quit is no session end: the app goes away, but the agents' folders, isolated space and
+        // profile data stay for the next launch. Only a session that really ended (disconnect, revoke,
+        // Settings' Stop Agents / switch off, handOver) deletes them.
+        guard context?.isTerminating != true else { publishActivity(); return }
         dropFolders(of: closing)
         dropIsolatedSpace(of: closing)
         publishActivity()

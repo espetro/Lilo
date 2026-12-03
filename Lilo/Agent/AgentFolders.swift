@@ -134,6 +134,7 @@ extension AgentControl {
 
     /// A conversation that ended takes its folders and tabs along: nobody drives them any more. While a
     /// window shows its Agents space they stay under the user's eyes, until the next run's cleanup.
+    /// A session end is the only trigger: a window closing or hiding deletes nothing.
     func dropFolders(of session: AgentSession) {
         // A conversation's folder is the conversation's: it outlives the agent's connection.
         guard session.conversationSpaceId == nil, let context, let spaceId = agentsSpaceId(of: session) else { return }

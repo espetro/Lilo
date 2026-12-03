@@ -1,0 +1,3 @@
+kind: Fixed
+body: 'Quitting Lilo no longer wipes the agents'' profile or deletes agent folders: they now survive a quit and are cleaned only when a session really ends'
+time: 2026-12-02T16:30:06.665419-08:00

@@ -936,6 +936,56 @@ final class AgentFoldersTests: AgentToolTestCase {
         XCTAssertTrue(context.browserState.structuralProjection(forSpace: spaceId)?.folders.isEmpty ?? true)
     }
 
+    /// Concealing the window (the background host, `Headless.enter`) is no session end: the tabs and the
+    /// profile data wait for the agent to leave.
+    func testConcealingTheWindowKeepsTheAgentsFoldersAndProfile() async throws {
+        let id = try tabId(of: try await newAgentTab())
+        let spaceId = try XCTUnwrap(agentsSpaceId)
+        let nsWindow = try XCTUnwrap(window.window)
+        let policy = NSApp.activationPolicy()
+        addTeardownBlock { @MainActor in
+            Headless.isOn = false
+            NSApp.setActivationPolicy(policy)
+        }
+
+        Headless.enter(concealing: nsWindow)
+        try await Task.sleep(for: .milliseconds(200))
+
+        XCTAssertTrue(Headless.isOn)
+        XCTAssertTrue(isOpen(id, in: spaceId), "a hidden window deletes no agent tab")
+
+        Headless.leave(revealing: [nsWindow])
+        XCTAssertFalse(Headless.isOn, "leaving restores the window")
+    }
+
+    /// Quitting is no session end either: `applicationWillTerminate` stops the host and the sockets die,
+    /// and that must not delete the folders or wipe the profile the next launch reads.
+    func testQuittingKeepsTheAgentsFoldersAndProfile() async throws {
+        let id = try tabId(of: try await newAgentTab())
+        let spaceId = try XCTUnwrap(agentsSpaceId)
+
+        context.isTerminating = true
+        control.setEnabled(false)
+        // The sockets die with the app: their close ends the session too, on the same path.
+        client.close()
+        await pollUntil(timeout: 5) { self.control.sessions.isEmpty }
+        defer { context.isTerminating = false }
+
+        XCTAssertTrue(isOpen(id, in: spaceId), "a quit deletes no agent tab")
+        XCTAssertEqual(context.browserState.structuralProjection(forSpace: spaceId)?.folders.count, 1, "the folder stays")
+    }
+
+    /// A real session end (the same `setEnabled(false)` while not terminating) still cleans up.
+    func testDisablingTheHostWhileRunningEndsTheSessions() async throws {
+        _ = try await newAgentTab()
+        let spaceId = try XCTUnwrap(agentsSpaceId)
+
+        control.setEnabled(false)
+        await pollUntil(timeout: 5) { self.control.sessions.isEmpty }
+
+        XCTAssertTrue(context.browserState.structuralProjection(forSpace: spaceId)?.folders.isEmpty ?? true)
+    }
+
     func testAgentLeavingKeepsTheTabsTheUserWatches() async throws {
         let id = try tabId(of: try await newAgentTab())
         let spaceId = try XCTUnwrap(agentsSpaceId)
