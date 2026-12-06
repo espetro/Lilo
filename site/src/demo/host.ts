@@ -970,6 +970,7 @@ export const createDemoHost = (
       )
         ? ["playground-agents"]
         : [],
+      backgroundTabs: [],
       clients: agentConnected
         ? [
             {
