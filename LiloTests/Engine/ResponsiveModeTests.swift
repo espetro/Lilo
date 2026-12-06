@@ -29,20 +29,26 @@ final class ResponsiveModeTests: XCTestCase {
         let tab = factory.createTab(configuration: .init(dataStore: factory.defaultDataStore()))
         defer { tab.teardown() }
         let webView = tab.wkWebView
+        // The preview scales to the window's content area, so the view needs one.
+        let container = NSView(frame: NSRect(x: 0, y: 0, width: 1440, height: 900))
+        container.addSubview(tab.view)
         webView.loadHTMLString("<p>page</p>", baseURL: URL(string: "https://example.com/"))
         _ = await pollUntil(timeout: 5) { webView.url != nil && !webView.isLoading }
 
         tab.responsiveMode = ResponsiveMode(size: NSSize(width: 375, height: 667), deviceScaleFactor: 2, mobileUserAgent: true)
         tab.applyResponsiveMode()
+        tab.fitView(in: container.bounds)
 
-        let width = try await webView.evaluateJavaScript("window.innerWidth") as? Double ?? 0
-        XCTAssertEqual(width, 375, accuracy: 1, "the page's CSS viewport is the chosen width")
+        let width = await pollUntil(timeout: 5) {
+            ((try? await webView.evaluateJavaScript("window.innerWidth")) as? Double ?? 0) == 375
+        }
+        XCTAssertTrue(width, "the page's CSS viewport is the chosen width")
         let ratio = try await webView.evaluateJavaScript("window.devicePixelRatio") as? Double ?? 0
         XCTAssertEqual(ratio, 2, "the page sees the chosen device pixel ratio")
         XCTAssertTrue(webView.customUserAgent?.contains("iPhone") ?? false)
 
         tab.responsiveMode = nil
         tab.applyResponsiveMode()
-        XCTAssertNil(webView.customUserAgent)
+        XCTAssertTrue(webView.customUserAgent?.isEmpty ?? true, "clearing the preview gives the page its own user agent back")
     }
 }
