@@ -2730,7 +2730,8 @@
     "Close Conversation": "Close Conversation",
     "Pasted image": "Pasted image",
     "Copied Lilo's entry": "Copied Lilo's entry",
-    "Keep Loaded": "Keep Loaded"
+    "Keep Loaded": "Keep Loaded",
+    "Enter Responsive Design Mode": "Enter Responsive Design Mode"
   },
   "whatsNew": {
     "version": "Lilo {version}",
@@ -3211,5 +3212,16 @@
   "splitPane": {
     "close": "Close Split Pane",
     "maximize": "Maximize Split Pane"
+  },
+  "responsiveDesign": {
+    "preset": "Device preset",
+    "customSize": "Custom size",
+    "width": "Width in points",
+    "height": "Height in points",
+    "rotate": "Rotate viewport",
+    "pixelRatio": "Pixel ratio",
+    "dprDefault": "Auto",
+    "mobileUserAgent": "Mobile user agent",
+    "close": "Leave responsive design mode"
   }
 }

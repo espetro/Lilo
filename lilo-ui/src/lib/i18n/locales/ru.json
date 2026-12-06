@@ -2758,7 +2758,8 @@
     "Close Conversation": "Закрыть разговор",
     "Pasted image": "Вставленное изображение",
     "Copied Lilo's entry": "Запись Lilo скопирована",
-    "Keep Loaded": "Не выгружать"
+    "Keep Loaded": "Не выгружать",
+    "Enter Responsive Design Mode": "Включить режим адаптивной вёрстки"
   },
   "whatsNew": {
     "version": "Lilo {version}",
@@ -3239,5 +3240,16 @@
   "splitPane": {
     "close": "Закрыть панель разделённого вида",
     "maximize": "Развернуть панель разделённого вида"
+  },
+  "responsiveDesign": {
+    "preset": "Пресет устройства",
+    "customSize": "Свой размер",
+    "width": "Ширина в пунктах",
+    "height": "Высота в пунктах",
+    "rotate": "Повернуть окно просмотра",
+    "pixelRatio": "Соотношение пикселей",
+    "dprDefault": "Авто",
+    "mobileUserAgent": "Мобильный User-Agent",
+    "close": "Выйти из режима адаптивной вёрстки"
   }
 }

@@ -2730,7 +2730,8 @@
     "Close Conversation": "Unterhaltung schließen",
     "Pasted image": "Eingefügtes Bild",
     "Copied Lilo's entry": "Eintrag von Lilo kopiert",
-    "Keep Loaded": "Geladen lassen"
+    "Keep Loaded": "Geladen lassen",
+    "Enter Responsive Design Mode": "Responsive-Design-Modus aktivieren"
   },
   "whatsNew": {
     "version": "Lilo {version}",
@@ -3211,5 +3212,16 @@
   "splitPane": {
     "close": "Geteilten Bereich schließen",
     "maximize": "Geteilten Bereich maximieren"
+  },
+  "responsiveDesign": {
+    "preset": "Gerät-Vorlage",
+    "customSize": "Eigene Größe",
+    "width": "Breite in Punkt",
+    "height": "Höhe in Punkt",
+    "rotate": "Ansichtsfenster drehen",
+    "pixelRatio": "Pixelverhältnis",
+    "dprDefault": "Auto",
+    "mobileUserAgent": "Mobiler User-Agent",
+    "close": "Responsive-Design-Modus verlassen"
   }
 }

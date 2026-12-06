@@ -2730,7 +2730,8 @@
     "Close Conversation": "Sohbeti kapat",
     "Pasted image": "Yapıştırılan görsel",
     "Copied Lilo's entry": "Lilo'nun girdisi kopyalandı",
-    "Keep Loaded": "Yüklü Tut"
+    "Keep Loaded": "Yüklü Tut",
+    "Enter Responsive Design Mode": "Duyarlı tasarım moduna gir"
   },
   "whatsNew": {
     "version": "Lilo {version}",
@@ -3211,5 +3212,16 @@
   "splitPane": {
     "close": "Bölünmüş bölmeyi kapat",
     "maximize": "Bölünmüş bölümü büyüt"
+  },
+  "responsiveDesign": {
+    "preset": "Cihaz ön ayarı",
+    "customSize": "Özel boyut",
+    "width": "Nokta cinsinden genişlik",
+    "height": "Nokta cinsinden yükseklik",
+    "rotate": "Görüntü alanını döndür",
+    "pixelRatio": "Piksel oranı",
+    "dprDefault": "Otomatik",
+    "mobileUserAgent": "Mobil kullanıcı aracısı",
+    "close": "Duyarlı tasarım modundan çık"
   }
 }

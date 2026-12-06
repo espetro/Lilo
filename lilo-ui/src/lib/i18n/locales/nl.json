@@ -2730,7 +2730,8 @@
     "Close Conversation": "Gesprek sluiten",
     "Pasted image": "Geplakte afbeelding",
     "Copied Lilo's entry": "Vermelding van Lilo gekopieerd",
-    "Keep Loaded": "Geladen houden"
+    "Keep Loaded": "Geladen houden",
+    "Enter Responsive Design Mode": "Responsive ontwerpmodus inschakelen"
   },
   "whatsNew": {
     "version": "Lilo {version}",
@@ -3211,5 +3212,16 @@
   "splitPane": {
     "close": "Gesplitst deelvenster sluiten",
     "maximize": "Gesplitst deelvenster maximaliseren"
+  },
+  "responsiveDesign": {
+    "preset": "Apparaatvoorinstelling",
+    "customSize": "Aangepaste afmeting",
+    "width": "Breedte in punten",
+    "height": "Hoogte in punten",
+    "rotate": "Venster draaien",
+    "pixelRatio": "Pixelverhouding",
+    "dprDefault": "Automatisch",
+    "mobileUserAgent": "Mobiele user-agent",
+    "close": "Responsive ontwerpmodus verlaten"
   }
 }

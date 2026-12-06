@@ -368,7 +368,27 @@ scenarios.push(
 	{ name: "favorites-glass-dark", colorScheme: "dark", world: favoritesGlassWorld(), run: idle },
 	{ name: "favorites-glass-overlap-light", world: favoritesGlassScrolledWorld(), run: scrollFavoritesOverTabs },
 	{ name: "favorites-glass-overlap-dark", colorScheme: "dark", world: favoritesGlassScrolledWorld(), run: scrollFavoritesOverTabs },
+	{ name: "responsive-toolbar-light", run: (page) => deviceToolbar(page, false) },
+	{ name: "responsive-toolbar-dark", colorScheme: "dark", run: (page) => deviceToolbar(page, false) },
+	{ name: "responsive-toolbar-phone-light", run: (page) => deviceToolbar(page, true) },
+	{ name: "responsive-toolbar-phone-dark", colorScheme: "dark", run: (page) => deviceToolbar(page, true) },
 );
+
+// The device toolbar over the page: the preset, the size, the pixel ratio and the mobile user agent.
+async function deviceToolbar(page: Page, mobile: boolean) {
+	await receive(page, [
+		{
+			event: "responsiveModeChanged",
+			active: true,
+			width: mobile ? 393 : 1280,
+			height: mobile ? 852 : 800,
+			deviceScaleFactor: mobile ? 3 : 0,
+			mobileUserAgent: mobile,
+		},
+	]);
+	await page.locator(".device-toolbar").waitFor({ state: "visible", timeout: 5000 });
+	await page.waitForTimeout(200);
+}
 
 // The Agents popover's MCP clients section: one acting on a tab, one waiting for an approval, one
 // connected with nothing of its own to show yet.

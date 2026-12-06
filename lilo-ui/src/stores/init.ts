@@ -36,6 +36,7 @@ import { initTabMemoryStore } from "./tabMemory.svelte";
 import { initTabRenameStore } from "./tabRename.svelte";
 import { initTabShareStore } from "./tabShare.svelte";
 import { initTabSwitcherStore } from "./tabSwitcher.svelte";
+import { initResponsiveModeStore } from "./responsiveMode.svelte";
 import { initUndoToastStore } from "./undoToast.svelte";
 import { initCaptureCardStore } from "./captureCard.svelte";
 import { initUrlBarDrawerStore } from "./urlBarDrawer.svelte";
@@ -92,6 +93,7 @@ const DEFERRED_STORES: StoreInitializer[] = [
 	initTabRenameStore,
 	initTabShareStore,
 	initTabSwitcherStore,
+	initResponsiveModeStore,
 	initUndoToastStore,
 	initArchivedTabsStore,
 	initCaptureCardStore,
