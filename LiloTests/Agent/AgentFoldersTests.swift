@@ -989,9 +989,9 @@ final class AgentFoldersTests: AgentToolTestCase {
 
     func testBackgroundAgentTabsArePublishedAndClosable() async throws {
         let number = try await newAgentTab()
-        await client.callTool("navigate", ["tabId": number, "url": "https://example.com/"])
-        await pollUntil { self.context.browserState.durableTab(for: try self.tabId(of: number))?.tab.url?.host() == "example.com" }
         let id = try tabId(of: number)
+        await client.callTool("navigate", ["tabId": number, "url": "https://example.com/"])
+        await pollUntil { self.context.browserState.durableTab(for: id)?.tab.url?.host() == "example.com" }
         let spaceId = try XCTUnwrap(agentsSpaceId)
 
         // The Agents space is hidden while the window shows another: the tab reaches the sidebar as background.
