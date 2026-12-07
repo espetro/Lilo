@@ -37,6 +37,25 @@ export const scenarios: CaptureScenario[] = [
 		run: idle,
 	},
 	{
+		name: "sidebar-pinned-fold-toggle-light",
+		run: async (page: Page) => {
+			const head = page.locator(".pinned-head").first();
+			await head.waitFor({ state: "visible", timeout: 5000 });
+			await head.click();
+			await page.waitForTimeout(600);
+		},
+	},
+	{
+		name: "sidebar-pinned-fold-toggle-dark",
+		colorScheme: "dark",
+		run: async (page: Page) => {
+			const head = page.locator(".pinned-head").first();
+			await head.waitFor({ state: "visible", timeout: 5000 });
+			await head.click();
+			await page.waitForTimeout(600);
+		},
+	},
+	{
 		name: "sidebar-spaces",
 		run: async (page: Page) => {
 			await page.locator(`[data-space-dnd-id="${SPACE_2}"] .space-icon-btn`).click();
