@@ -21,16 +21,18 @@ output_path = os.path.join(root, "Lilo", "Generated", "ChromeUIAssets.swift")
 # first frame, measured on 2026.12.06.
 # Fork: the foldable pinned tabs head adds 3.9 KB to the bundle and 3.8 KB to the first frame,
 # measured on 2026.12.06.
+# Fork: the divider's narrow-range rule adds 105 bytes to the bundle and the first frame,
+# measured on 2026.12.06.
 catalog_dir = os.path.join(root, "lilo-ui", "src", "lib", "i18n", "locales")
 catalog_count = sum(name.endswith(".json") for name in os.listdir(catalog_dir))
-max_embedded_bytes = 2_102_655 + max(0, catalog_count - 6) * 280_000
+max_embedded_bytes = 2_102_760 + max(0, catalog_count - 6) * 280_000
 # The part of it loaded before the chrome's first frame, which every launch parses.
 # Includes script-aware locale resolution and registration; catalogs stay deferred.
 # Fork: upstream calibrates 587_914; develop-only UI (the dozing ring, agent split controls,
 # the beta release row, the conversation placement surfaces, the agent profile picker) adds about
 # 9.2 KB to the first frame until the work lands upstream; 128 bytes are bundle-layout slack so a
 # lazy chunk's hash churn cannot fail an unchanged first frame.
-max_first_frame_bytes = 604_117 + max(0, catalog_count - 6) * 128
+max_first_frame_bytes = 604_222 + max(0, catalog_count - 6) * 128
 
 mime_types = {
     ".html": "text/html",
