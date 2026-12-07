@@ -26,6 +26,36 @@ export const scenarios: CaptureScenario[] = [
 	{ name: "sidebar-default-dark", colorScheme: "dark", run: idle },
 	{ name: "sidebar-wide-dark", world: sidebarAt(400), colorScheme: "dark", run: idle },
 	{
+		name: "sidebar-pinned-folded-light",
+		world: { ...initialWorld(), settings: { [`sidebarPinnedFolded.${SPACE_1}`]: "true" } },
+		run: idle,
+	},
+	{
+		name: "sidebar-pinned-folded-dark",
+		world: { ...initialWorld(), settings: { [`sidebarPinnedFolded.${SPACE_1}`]: "true" } },
+		colorScheme: "dark",
+		run: idle,
+	},
+	{
+		name: "sidebar-pinned-fold-toggle-light",
+		run: async (page: Page) => {
+			const head = page.locator(".pinned-head").first();
+			await head.waitFor({ state: "visible", timeout: 5000 });
+			await head.click();
+			await page.waitForTimeout(600);
+		},
+	},
+	{
+		name: "sidebar-pinned-fold-toggle-dark",
+		colorScheme: "dark",
+		run: async (page: Page) => {
+			const head = page.locator(".pinned-head").first();
+			await head.waitFor({ state: "visible", timeout: 5000 });
+			await head.click();
+			await page.waitForTimeout(600);
+		},
+	},
+	{
 		name: "sidebar-spaces",
 		run: async (page: Page) => {
 			await page.locator(`[data-space-dnd-id="${SPACE_2}"] .space-icon-btn`).click();
