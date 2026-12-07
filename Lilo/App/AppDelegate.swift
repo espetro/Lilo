@@ -188,6 +188,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     /// for a browser window, brought forward unless one already shows on this Space.
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
         if Headless.isOn {
+            // `open -g` (how lilo-mcp launches a stopped Lilo) reopens without activating: the host stays hidden.
+            guard NSApp.isActive else { return false }
             Headless.leave(revealing: browserContext.windows.windows.compactMap(\.window))
             return false
         }
