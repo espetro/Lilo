@@ -489,8 +489,8 @@ extension AgentControl {
     }
 
     /// The agent tabs of Agents and isolated spaces no window shows, for the sidebar's background group.
-    /// Only closed tabs and the conversation tab drop out; the user's own tabs of a hidden space count too,
-    /// since the space itself is unreachable.
+    /// Only closed tabs, the blank tab a space keeps and the conversation tab drop out; the user's own tabs
+    /// of a hidden space count too, since the space itself is unreachable.
     func backgroundAgentTabs() -> [[String: Any]] {
         guard let context else { return [] }
         let spaceIds = Set<UUID>(context.settingsStore?.agentsSpaceIds ?? []).union(sessions.compactMap(\.isolatedSpaceId))
@@ -498,7 +498,7 @@ extension AgentControl {
         for spaceId in spaceIds {
             guard let projection = context.browserState.structuralProjection(forSpace: spaceId),
                   !context.browserState.visibleSpaceIds.contains(spaceId) else { continue }
-            for tab in projection.tabs where !tab.isClosed && tab.kind != .agent {
+            for tab in projection.tabs where !tab.isClosed && tab.kind != .agent && (tab.kind != .web || tab.url != nil) {
                 let owner = sessions.first { $0.isAuthorized && agentsSpaceId(of: $0) == spaceId }?.clientName
                 rows.append([
                     "id": tab.id.uuidString,

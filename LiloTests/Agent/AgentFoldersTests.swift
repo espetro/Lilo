@@ -1067,4 +1067,18 @@ final class AgentFoldersTests: AgentToolTestCase {
         XCTAssertTrue(engineGone, "the parked engine is dropped, reclaiming its memory")
     }
 
+    /// The blank tab a space keeps after its last close is no background tab: its Agents space hides
+    /// from the pager anyway, so a row for it would point at a pane nobody can page to.
+    func testTheBlankTabAnAgentsSpaceKeepsIsNoBackgroundTab() async throws {
+        _ = try await newAgentTab()
+        let spaceId = try XCTUnwrap(agentsSpaceId)
+
+        control.publishActivity()
+        let hidden = await pollUntil(timeout: 5) { self.control.hiddenAgentsSpaceIds.contains(spaceId) }
+        XCTAssertTrue(hidden, "only the blank tab is left: the space hides")
+
+        XCTAssertFalse(control.backgroundAgentTabs().contains { $0["spaceId"] as? String == spaceId.uuidString },
+                       "a blank tab is no background tab")
+    }
+
 }

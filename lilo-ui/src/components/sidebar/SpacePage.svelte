@@ -1,6 +1,7 @@
 <script lang="ts">
   import BookmarkedTabs from "./BookmarkedTabs.svelte";
   import TabSection from "./TabSection.svelte";
+  import BackgroundAgentTabs from "./BackgroundAgentTabs.svelte";
   import SidebarDropDock from "./SidebarDropDock.svelte";
   import SelectionIndicator from "./SelectionIndicator.svelte";
   import { chromeActions } from "../../lib/bridge/actions";
@@ -160,6 +161,8 @@
       </div>
     </div>
   {/if}
+  <!-- Parked agent tabs of this space, outside the scroller so they stay pinned at its foot. -->
+  <BackgroundAgentTabs {spaceId} />
 </div>
 
 <style>
