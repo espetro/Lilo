@@ -23,6 +23,24 @@ export const scenarios: CaptureScenario[] = [
 	{ name: "sidebar-default-light", run: idle },
 	{ name: "sidebar-wide-light", world: sidebarAt(400), run: idle },
 	{ name: "sidebar-narrow-dark", world: sidebarAt(200), colorScheme: "dark", run: idle },
+	// The divider's actions only show on hover: at 200 px the search and sort buttons give way.
+	{
+		name: "sidebar-narrow-divider-hover-light",
+		world: sidebarAt(200),
+		run: async (page: Page) => {
+			await page.locator(".tab-list-shell").hover();
+			await page.waitForTimeout(300);
+		},
+	},
+	{
+		name: "sidebar-narrow-divider-hover-dark",
+		world: sidebarAt(200),
+		colorScheme: "dark",
+		run: async (page: Page) => {
+			await page.locator(".tab-list-shell").hover();
+			await page.waitForTimeout(300);
+		},
+	},
 	{ name: "sidebar-default-dark", colorScheme: "dark", run: idle },
 	{ name: "sidebar-wide-dark", world: sidebarAt(400), colorScheme: "dark", run: idle },
 	{
