@@ -1038,20 +1038,32 @@ final class AgentFoldersTests: AgentToolTestCase {
     }
 
     func testBackgroundAgentTabsArePublishedAndClosable() async throws {
+        let server = try await TinyHTTPServer(index: "<!doctype html><p>site</p>")
         let number = try await newAgentTab()
         let id = try tabId(of: number)
-        await client.callTool("navigate", ["tabId": number, "url": "https://example.com/"])
-        await pollUntil { self.context.browserState.durableTab(for: id)?.tab.url?.host() == "example.com" }
+        let reply = await client.callTool("navigate", ["tabId": number, "url": "127.0.0.1:\(server.port)/"])
+        XCTAssertFalse(reply.isError, reply.text)
+        // The page commits in the engine first; the sidebar's row then reads the state's copy of the URL,
+        // which a hidden space's parked engine reaches on its own time.
+        let committed = await pollUntil(timeout: 30) { (try? self.engine(forTab: number).currentURL?.host()) == "127.0.0.1" }
+        XCTAssertTrue(committed)
+        let navigated = await pollUntil(timeout: 15) { self.context.browserState.durableTab(for: id)?.tab.url?.host() == "127.0.0.1" }
+        XCTAssertTrue(navigated)
         let spaceId = try XCTUnwrap(agentsSpaceId)
 
         // The Agents space is hidden while the window shows another: the tab reaches the sidebar as background.
+        // resend: the turn's own publish already carried this payload before the recorder subscribed.
+        // pollUntil, not recorder.data: its RunLoop spin cannot nest the main-queue blocks an async
+        // test already runs inside, so the coalescer's 16 ms flush would never fire under it.
         let recorder = BridgeEventRecorder(window.bridgeRouter)
-        control.publishActivity()
-        let activities = recorder.data("agentActivity")
-        let activity = try XCTUnwrap(activities.compactMap { $0["backgroundTabs"] as? [[String: Any]] }.last)
+        control.publishActivity(resend: true)
+        let published = await pollUntil { recorder.events.contains { $0.name == "agentActivity" } }
+        XCTAssertTrue(published)
+        let activity = try XCTUnwrap(recorder.events.filter { $0.name == "agentActivity" }.map(\.data)
+            .compactMap { $0["backgroundTabs"] as? [[String: Any]] }.last)
         XCTAssertEqual(activity.map { $0["id"] as? String }, [id.uuidString])
         XCTAssertEqual(activity.first?["spaceId"] as? String, spaceId.uuidString)
-        XCTAssertEqual(activity.first?["host"] as? String, "example.com")
+        XCTAssertEqual(activity.first?["host"] as? String, "127.0.0.1")
         XCTAssertEqual(activity.first?["client"] as? String, "Test Agent")
 
         // Closing it through the bridge handler drops the parked engine and the tab.
@@ -1073,8 +1085,9 @@ final class AgentFoldersTests: AgentToolTestCase {
         _ = try await newAgentTab()
         let spaceId = try XCTUnwrap(agentsSpaceId)
 
-        control.publishActivity()
-        let hidden = await pollUntil(timeout: 5) { self.control.hiddenAgentsSpaceIds.contains(spaceId) }
+        // The space hides once the agent leaves and its folder takes the last tab with it.
+        client.close()
+        let hidden = await pollUntil { self.control.hiddenAgentsSpaceIds.contains(spaceId) }
         XCTAssertTrue(hidden, "only the blank tab is left: the space hides")
 
         XCTAssertFalse(control.backgroundAgentTabs().contains { $0["spaceId"] as? String == spaceId.uuidString },
