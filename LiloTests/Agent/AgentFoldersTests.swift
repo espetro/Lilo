@@ -1053,10 +1053,14 @@ final class AgentFoldersTests: AgentToolTestCase {
 
         // The Agents space is hidden while the window shows another: the tab reaches the sidebar as background.
         // resend: the turn's own publish already carried this payload before the recorder subscribed.
+        // pollUntil, not recorder.data: its RunLoop spin cannot nest the main-queue blocks an async
+        // test already runs inside, so the coalescer's 16 ms flush would never fire under it.
         let recorder = BridgeEventRecorder(window.bridgeRouter)
         control.publishActivity(resend: true)
-        let activities = recorder.data("agentActivity")
-        let activity = try XCTUnwrap(activities.compactMap { $0["backgroundTabs"] as? [[String: Any]] }.last)
+        let published = await pollUntil { recorder.events.contains { $0.name == "agentActivity" } }
+        XCTAssertTrue(published)
+        let activity = try XCTUnwrap(recorder.events.filter { $0.name == "agentActivity" }.map(\.data)
+            .compactMap { $0["backgroundTabs"] as? [[String: Any]] }.last)
         XCTAssertEqual(activity.map { $0["id"] as? String }, [id.uuidString])
         XCTAssertEqual(activity.first?["spaceId"] as? String, spaceId.uuidString)
         XCTAssertEqual(activity.first?["host"] as? String, "127.0.0.1")
