@@ -3094,6 +3094,14 @@
       "empty": "Żadna rozmowa nie czeka na Ciebie",
       "mcp": "Klienci MCP"
     },
+    "past": {
+      "title": "Wcześniejsze",
+      "search": "Szukaj rozmów",
+      "noMatches": "Żadna rozmowa nie pasuje"
+    },
+    "rename": {
+      "title": "Zmień nazwę rozmowy"
+    },
     "status": {
       "working": "Pracuje",
       "waiting": "Czeka na Ciebie",

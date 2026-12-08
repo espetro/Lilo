@@ -3066,6 +3066,14 @@
       "empty": "沒有需要你處理的對話",
       "mcp": "MCP 用戶端"
     },
+    "past": {
+      "title": "歷史",
+      "search": "搜尋對話",
+      "noMatches": "沒有相符的對話"
+    },
+    "rename": {
+      "title": "重新命名對話"
+    },
     "status": {
       "working": "工作中",
       "waiting": "等你處理",

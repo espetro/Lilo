@@ -11,7 +11,8 @@ final class ConversationBridgeHandler: BridgeHandler {
         "undoConversationFile", "loadAgentCatalog", "loadConversations", "chooseConversationProject",
         "openConversationChanges", "authenticateConversation", "answerConversationSignIn", "openConversationSignInTerminal",
         "loadConversationCommands", "probeAgent", "signInAgent", "switchConversationAgent",
-        "searchConversationFiles", "previewConversationArtifact", "openConversationFile"
+        "searchConversationFiles", "previewConversationArtifact", "openConversationFile",
+        "openPastConversation", "renameConversation"
     ]
 
     private weak var window: MainWindowController?
@@ -93,7 +94,11 @@ final class ConversationBridgeHandler: BridgeHandler {
                 Task { await host.readiness.signIn(agent, methodId: methodId, in: window) }
             }
         case "loadConversations":
-            window.bridgeRouter.send(event: "conversationsChanged", data: ["conversations": host.summaries()])
+            window.bridgeRouter.send(event: "conversationsChanged", data: host.changedPayload())
+        case "openPastConversation":
+            if let tabId { _ = window.reopenPastConversation(tabId) }
+        case "renameConversation":
+            if let tabId, let title = payload["title"] as? String { host.rename(tabId, title: title) }
         case "chooseConversationProject":
             let panel = NSOpenPanel()
             panel.canChooseDirectories = true

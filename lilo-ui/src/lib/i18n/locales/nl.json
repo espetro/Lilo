@@ -3066,6 +3066,14 @@
       "empty": "Geen gesprek wacht op je",
       "mcp": "MCP-clients"
     },
+    "past": {
+      "title": "Eerder",
+      "search": "Zoek gesprekken",
+      "noMatches": "Geen overeenkomende gesprekken"
+    },
+    "rename": {
+      "title": "Gesprek hernoemen"
+    },
     "status": {
       "working": "Bezig",
       "waiting": "Wacht op je",

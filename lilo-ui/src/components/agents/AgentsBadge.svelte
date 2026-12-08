@@ -11,13 +11,14 @@
   import { prefersReducedMotion } from "../../lib/motion/reducedMotion";
   import { tooltip } from "../../lib/tooltip";
   import { getAgentClients } from "../../stores/agents.svelte";
-  import { getConversationSummaries, getWaitingCount, openAskBar } from "../../stores/conversations.svelte";
+  import { getConversationSummaries, getPastConversations, getWaitingCount, openAskBar } from "../../stores/conversations.svelte";
 
   $effect(() => {
     conversationActions.loadSummaries();
   });
 
   const summaries = $derived(getConversationSummaries());
+  const past = $derived(getPastConversations());
   const mcpClients = $derived(getAgentClients());
   const waiting = $derived(getWaitingCount());
   const working = $derived(summaries.some((summary) => summary.state === "busy" || summary.state === "starting"));
@@ -26,7 +27,7 @@
   // The popover's own filter: with nothing it would list, the button starts a conversation instead.
   // A connected external MCP client always counts, even with none of its own work to show yet.
   const listed = $derived(
-    mcpClients.length > 0 ||
+    mcpClients.length > 0 || past.length > 0 ||
       summaries.some((s) => s.permission || s.state === "busy" || s.state === "starting" || s.state === "failed" || s.unread || s.title),
   );
 
@@ -68,7 +69,7 @@
 </button>
 
 {#if open && button}
-  <AgentsPopover anchor={button} {summaries} onclose={() => (open = false)} />
+  <AgentsPopover anchor={button} {summaries} {past} onclose={() => (open = false)} />
 {/if}
 
 <style>

@@ -256,6 +256,43 @@ extension MainWindowController {
         }
     }
 
+    /// A past conversation reopened from the Agents popover: its folder and agent tab back under a
+    /// Space that still exists, its thread and agent session restored from the files its close kept.
+    /// The tab keeps the closed one's id, which its thread and details files are named after.
+    func reopenPastConversation(_ tabId: UUID) -> Tab? {
+        guard agentsEnabled, let entry = context.conversations.pastEntry(tabId),
+              let agentId = entry["agentId"] as? String else { return nil }
+        var spaceId = (entry["spaceId"] as? String).flatMap(UUID.init(uuidString:)).flatMap { id in
+            context.spaceManager?.space(with: id).flatMap { $0.isPrivate ? nil : id }
+        }
+        if spaceId == nil, let current = tabManager.currentSpaceId,
+           context.spaceManager?.space(with: current)?.isPrivate == false {
+            spaceId = current
+        }
+        guard let spaceId else { return nil }
+        let title = (entry["title"] as? String).flatMap { $0.isEmpty ? nil : $0 } ?? "New Conversation".localized
+        let tab = Tab(
+            id: tabId, title: title, spaceId: spaceId, kind: .agent,
+            cwd: entry["cwd"] as? String ?? NSHomeDirectory(),
+            customTitle: (entry["title"] as? String).flatMap { $0.isEmpty ? nil : $0 },
+            agentId: agentId, agentSessionId: entry["sessionId"] as? String
+        )
+        let folder = TabFolder(spaceId: spaceId, name: title, color: "#795ceb", isCollapsed: true, conversationTabId: tab.id)
+        do {
+            try applyBrowserCommand(.createFolder(spaceId: spaceId, folder: folder, section: .unpinned))
+            try applyBrowserCommand(.createTab(spaceId: spaceId, tab: tab, activate: true))
+            try applyBrowserCommand(.moveSidebarItem(
+                spaceId: spaceId, kind: .tab, itemId: tab.id, parentFolderId: folder.id, section: .unpinned, insert: .index(0)
+            ))
+            context.conversations.register(tab, folderId: folder.id)
+            tabManager.activateTabRuntime(id: tab.id)
+            return tab
+        } catch {
+            Self.logger.error("reopen past conversation failed: \(error.localizedDescription, privacy: .public)")
+            return nil
+        }
+    }
+
     /// The conversation's changes in a peek over it, on what it changed: the counts its turns show.
     func openChanges(forConversation tabId: UUID) {
         guard let conversation = context.conversations.conversations[tabId] else { return }

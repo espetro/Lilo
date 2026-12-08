@@ -26,4 +26,6 @@ export const conversationActions = {
 	loadCommands: (tabId: string): void => emit("loadConversationCommands", { tabId }),
 	answerSignIn: (tabId: string, text: string): void => emit("answerConversationSignIn", { tabId, text }),
 	openSignInTerminal: (tabId: string): void => emit("openConversationSignInTerminal", { tabId }),
+	reopenPast: (tabId: string): void => emit("openPastConversation", { tabId }),
+	rename: (tabId: string, title: string): void => emit("renameConversation", { tabId, title }),
 };

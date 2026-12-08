@@ -3066,6 +3066,14 @@
       "empty": "Sizi bekleyen sohbet yok",
       "mcp": "MCP istemcileri"
     },
+    "past": {
+      "title": "Geçmiş",
+      "search": "Konuşmalarda ara",
+      "noMatches": "Eşleşen konuşma yok"
+    },
+    "rename": {
+      "title": "Konuşmayı yeniden adlandır"
+    },
     "status": {
       "working": "Çalışıyor",
       "waiting": "Sizi bekliyor",

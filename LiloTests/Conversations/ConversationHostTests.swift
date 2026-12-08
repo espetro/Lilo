@@ -74,6 +74,27 @@ final class ConversationHostTests: XCTestCase {
         try? FileManager.default.removeItem(at: directory)
     }
 
+    func testAClosedConversationIsPastUntilReopenedAndRenamesReachItsDetails() async throws {
+        let host = makeHost()
+        let tab = Tab(title: "Fix the flaky test", kind: .agent, cwd: directory.path, agentId: Self.agentId)
+        host.register(tab, folderId: nil)
+        host.close(tab.id)
+
+        var past: [[String: Any]] = []
+        let listed = await pollUntil(timeout: 5) {
+            past = host.past()
+            return past.count == 1
+        }
+        XCTAssertTrue(listed)
+        XCTAssertEqual(past.first?["tabId"] as? String, tab.id.uuidString)
+        XCTAssertEqual(past.first?["title"] as? String, "Fix the flaky test")
+        XCTAssertEqual(past.first?["agentId"] as? String, Self.agentId)
+
+        host.rename(tab.id, title: "Flaky test hunt")
+        XCTAssertEqual(host.pastEntry(tab.id)?["title"] as? String, "Flaky test hunt")
+        XCTAssertEqual(host.past().first?["title"] as? String, "Flaky test hunt")
+    }
+
     func testAURLElicitationOtherThanAWebPageIsCancelledUnseen() async throws {
         for url in ["file:///etc/hosts", "data:text/html,hi", "https://accounts.example.com@evil.example/sign-in"] {
             try writeState(version: 2, ask: Self.urlElicitation(url))

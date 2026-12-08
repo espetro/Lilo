@@ -8,16 +8,17 @@
   import { reportInteractiveZone } from "../../lib/actions/interactiveZone";
   import { portal } from "../../lib/actions/portal";
   import { spaceActions, terminalActions } from "../../lib/bridge/actions";
-  import type { BridgeAgentClient, BridgeConversationSummary } from "../../lib/bridge/protocol";
+  import type { BridgeAgentClient, BridgeConversationSummary, BridgePastConversation } from "../../lib/bridge/protocol";
+  import { conversationActions } from "./conversationActions";
   import { getFormatLocale, t } from "../../lib/i18n/state.svelte";
   import { popoverOut } from "../../lib/motion/restingTransitions";
   import { getAgentClients } from "../../stores/agents.svelte";
-  import { openAskBar } from "../../stores/conversations.svelte";
+  import { getAgent, openAskBar } from "../../stores/conversations.svelte";
   import { getAgentClientsSnapshot } from "../../stores/settings.svelte";
   import { shortcutKeys } from "../../stores/shortcutKeys.svelte";
   import { getActiveSpaceId, getSpaceById } from "../../stores/spaces.svelte";
 
-  let { anchor, summaries, onclose }: { anchor: HTMLElement; summaries: BridgeConversationSummary[]; onclose: () => void } = $props();
+  let { anchor, summaries, past = [], onclose }: { anchor: HTMLElement; summaries: BridgeConversationSummary[]; past?: BridgePastConversation[]; onclose: () => void } = $props();
 
   const sections = $derived.by(() => {
     const needs: BridgeConversationSummary[] = [];
@@ -102,6 +103,24 @@
     if (summary.error) return summary.error;
     if (summary.state === "failed") return t("agents.row.failed");
     return summary.unread ? t("agents.badge.finished") : "";
+  }
+
+  // Past conversations, filtered by the search field: title, project, agent or Space name.
+  let pastQuery = $state("");
+  const pastItems = $derived.by(() => {
+    const query = pastQuery.trim().toLowerCase();
+    if (!query) return past;
+    return past.filter((entry) =>
+      [entry.title, entry.cwd, entry.spaceName, getAgent(entry.agentId)?.name ?? entry.agentId]
+        .filter(Boolean)
+        .some((field) => field!.toLowerCase().includes(query)),
+    );
+  });
+
+  function reopenPast(entry: BridgePastConversation): void {
+    if (entry.spaceId && entry.spaceId !== activeSpaceId) spaceActions.switchTo(entry.spaceId);
+    conversationActions.reopenPast(entry.tabId);
+    onclose();
   }
 
   const now = Date.now();
@@ -201,6 +220,41 @@
         {/each}
       </div>
     {/each}
+    {#if past.length > 0}
+      <div class="section" role="group" aria-label={t("agents.past.title")}>
+        <div class="section-label" aria-hidden="true">{t("agents.past.title")}</div>
+        {#if past.length > 2}
+          <input
+            class="search"
+            type="search"
+            bind:value={pastQuery}
+            placeholder={t("agents.past.search")}
+            aria-label={t("agents.past.search")}
+          />
+        {/if}
+        {#each pastItems as entry (entry.tabId)}
+          {@const otherSpace = !!entry.spaceId && entry.spaceId !== activeSpaceId}
+          {@const detail = [entry.cwd.split("/").filter(Boolean).pop() ?? entry.cwd, otherSpace ? entry.spaceName : ""].filter(Boolean).join(" · ")}
+          <div class="item" style:--stagger={8}>
+            <button
+              class="float-row"
+              aria-label={[entry.title || t("agents.row.untitled"), detail, entry.lastActivity ? age(entry.lastActivity) : ""].filter(Boolean).join(", ")}
+              onclick={() => reopenPast(entry)}
+            >
+              <span class="icon"><AgentTile agentId={entry.agentId} /></span>
+              <span class="text">
+                <span class="name">{entry.title || t("agents.row.untitled")}</span>
+                {#if detail}<span class="detail">{detail}</span>{/if}
+              </span>
+              {#if entry.lastActivity}<span class="age" aria-hidden="true">{age(entry.lastActivity)}</span>{/if}
+            </button>
+          </div>
+        {/each}
+        {#if pastItems.length === 0}
+          <p class="empty">{t("agents.past.noMatches")}</p>
+        {/if}
+      </div>
+    {/if}
     {#if mcpClients.length > 0}
       <div class="section" role="group" aria-label={t("agents.badge.mcp")}>
         <div class="section-label" aria-hidden="true">{t("agents.badge.mcp")}</div>
@@ -305,6 +359,29 @@
     display: flex;
     flex-direction: column;
     gap: 2px;
+  }
+
+  .search {
+    height: var(--control-height-sm);
+    margin: 0 8px 4px;
+    width: calc(100% - 16px);
+    padding: 0 var(--space-8);
+    box-sizing: border-box;
+    border: 0;
+    border-radius: var(--radius-sm);
+    background: var(--bg-input, var(--bg-hover));
+    color: var(--text-primary);
+    font-family: inherit;
+    font-size: var(--font-size-sm);
+  }
+
+  .search::placeholder {
+    color: var(--text-muted);
+  }
+
+  .search:focus-visible {
+    outline: var(--focus-outline);
+    outline-offset: 1px;
   }
 
   .section-label {

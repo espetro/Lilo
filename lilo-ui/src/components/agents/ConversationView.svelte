@@ -22,7 +22,7 @@
   import { readinessLabels } from "../../lib/agentReadinessLabels";
   import ModelIdField from "./ModelIdField.svelte";
   import "../../lib/i18n/agentsCatalog";
-  import { onDestroy, untrack } from "svelte";
+  import { onDestroy, tick, untrack } from "svelte";
   import { cubicOut } from "svelte/easing";
   import { fade } from "svelte/transition";
   import { tabActions } from "../../lib/bridge/actions";
@@ -168,6 +168,25 @@
       }));
   });
   let text = $state(untrack(() => drafts[tabId]?.text ?? ""));
+  // The header's rename: every conversation can be named, not only pinned or bookmarked tabs.
+  let renaming = $state(false);
+  let renameDraft = $state("");
+  let renameInput: HTMLInputElement | undefined = $state();
+
+  async function startRename(): Promise<void> {
+    const current = header.title ?? "";
+    renameDraft = current === t("agents.row.untitled") ? "" : current;
+    renaming = true;
+    await tick();
+    renameInput?.focus();
+    renameInput?.select();
+  }
+
+  function commitRename(): void {
+    renaming = false;
+    const name = renameDraft.trim();
+    if (name !== (header.title ?? "")) conversationActions.rename(tabId, name);
+  }
   let attachments = $state.raw<AttachmentDraft[]>(untrack(() => drafts[tabId]?.attachments ?? []));
   onDestroy(() => {
     if (text.trim() || attachments.length) drafts[tabId] = { text, attachments };
@@ -667,7 +686,30 @@
         </button>
       {/if}
       <AgentTile agentId={header.agentId} />
-      <h1 class="title">{header.title}</h1>
+      {#if renaming}
+        <input
+          bind:this={renameInput}
+          class="title rename"
+          bind:value={renameDraft}
+          aria-label={t("agents.rename.title")}
+          onkeydown={(event) => {
+            if (event.key === "Enter") commitRename();
+            else if (event.key === "Escape") renaming = false;
+          }}
+          onblur={commitRename}
+        />
+      {:else}
+        <h1 class="title">{header.title}</h1>
+        <button
+          type="button"
+          class="rename-button"
+          aria-label={t("agents.rename.title")}
+          use:tooltip={t("agents.rename.title")}
+          onclick={startRename}
+        >
+          <Icon name="pen" size={12} />
+        </button>
+      {/if}
       {#if header.project}
         <span class="meta" use:tooltip={header.cwd}>
           <Icon name="folder" size={12} />
@@ -1206,6 +1248,56 @@
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+  }
+
+  .rename {
+    flex: none;
+    width: 200px;
+    max-width: 50%;
+    height: 26px;
+    padding: 0 var(--space-8);
+    box-sizing: border-box;
+    border: 0;
+    border-radius: var(--radius-sm);
+    background: var(--bg-input, var(--bg-hover));
+    color: var(--text-primary);
+    font-family: inherit;
+    font-size: var(--font-size-md);
+    font-weight: var(--font-weight-semibold);
+  }
+
+  .rename:focus-visible {
+    outline: var(--focus-outline);
+    outline-offset: 1px;
+  }
+
+  .rename-button {
+    flex: none;
+    display: grid;
+    place-items: center;
+    width: 22px;
+    height: 22px;
+    padding: 0;
+    border: 0;
+    border-radius: var(--radius-sm);
+    background: transparent;
+    color: var(--text-muted);
+    cursor: pointer;
+    opacity: 0;
+    transition:
+      opacity var(--transition-fast),
+      background var(--transition-fast),
+      color var(--transition-fast);
+  }
+
+  .header:hover .rename-button,
+  .rename-button:focus-visible {
+    opacity: 1;
+  }
+
+  .rename-button:hover {
+    background: var(--bg-hover);
+    color: var(--text-primary);
   }
 
   .meta {
