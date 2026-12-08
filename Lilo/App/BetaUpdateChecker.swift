@@ -109,14 +109,21 @@ final class BetaUpdateChecker {
         return releases.first { $0["tag_name"] as? String == tag }.flatMap { $0["html_url"] as? String } ?? ""
     }
 
-    /// The comparable number of a tag: `beta-N` is N; a fork dated release `v0.21.0-2026.12.02-1` is
-    /// the date as YYYYMMDD times 100 plus the iteration, so a later build of the same day is newer.
-    /// The two schemes never compare: `newestTag` filters by the installed one.
+    /// The comparable number of a tag: `beta-N` is N; a fork dated release `v0.21.0-2026.12.02-1` packs
+    /// its semver, then the date as YYYYMMDD times 100 plus the iteration, so a newer version line wins
+    /// over any date and a later build of the same day is newer. The two schemes never compare:
+    /// `newestTag` filters by the installed one, and `isNewer` refuses a cross-scheme pair.
     nonisolated static func tagNumber(_ tag: String) -> Int? {
         if tag.hasPrefix("beta-"), let number = Int(tag.dropFirst("beta-".count)) { return number }
         guard tag.hasPrefix("v") else { return nil }
         let parts = tag.split(separator: "-", omittingEmptySubsequences: false)
-        guard parts.count == 3, parts[0].count > 1 else { return nil }
+        guard parts.count == 3 else { return nil }
+        let version = parts[0].dropFirst()
+        let components = version.split(separator: ".")
+        guard components.count == 3, components.allSatisfy({ $0.allSatisfy(\.isNumber) }),
+              let major = Int(components[0]), let minor = Int(components[1]), let patch = Int(components[2]),
+              major < 1000, minor < 1000, patch < 1000
+        else { return nil }
         let date = parts[1], iteration = parts[2]
         let digits = date.filter(\.isNumber)
         guard digits.count == 8, date.count == 10, date[date.index(date.startIndex, offsetBy: 4)] == ".",
@@ -125,11 +132,13 @@ final class BetaUpdateChecker {
               let number = Int(digits) else { return nil }
         let year = number / 10000, month = number / 100 % 100, day = number % 100
         guard (2020...2099).contains(year), (1...12).contains(month), (1...31).contains(day) else { return nil }
-        return number * 100 + iteration
+        // The stamp tops out near 2.1e9 for the guarded dates, so 2.2e9 keeps it below the version digits.
+        return (major * 1_000_000 + minor * 1_000 + patch) * 2_200_000_000 + number * 100 + iteration
     }
 
     nonisolated static func isNewer(_ candidate: String, than installed: String) -> Bool {
-        guard let candidate = tagNumber(candidate), let installed = tagNumber(installed) else { return false }
+        guard candidate.hasPrefix("v") == installed.hasPrefix("v"),
+              let candidate = tagNumber(candidate), let installed = tagNumber(installed) else { return false }
         return candidate > installed
     }
 }
