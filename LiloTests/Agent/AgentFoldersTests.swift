@@ -1052,8 +1052,9 @@ final class AgentFoldersTests: AgentToolTestCase {
         let spaceId = try XCTUnwrap(agentsSpaceId)
 
         // The Agents space is hidden while the window shows another: the tab reaches the sidebar as background.
+        // resend: the turn's own publish already carried this payload before the recorder subscribed.
         let recorder = BridgeEventRecorder(window.bridgeRouter)
-        control.publishActivity()
+        control.publishActivity(resend: true)
         let activities = recorder.data("agentActivity")
         let activity = try XCTUnwrap(activities.compactMap { $0["backgroundTabs"] as? [[String: Any]] }.last)
         XCTAssertEqual(activity.map { $0["id"] as? String }, [id.uuidString])
