@@ -1,0 +1,3 @@
+kind: Fixed
+body: 'A Peek stays with its tab: switching tabs from the sidebar no longer dismisses it, each tab keeps its own, and Lilo does not unload or archive that tab while it is open'
+time: 2026-11-28T13:48:32.16776-08:00

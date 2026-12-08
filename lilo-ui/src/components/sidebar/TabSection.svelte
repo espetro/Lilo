@@ -33,6 +33,7 @@
     arrangeRows,
     keepSameGroups,
     nextStackHosts,
+    pinnedAreaCollapsed,
     stackEntries,
     windowRows,
     VIRTUAL_ROW_GAP,
@@ -438,6 +439,53 @@
     (!isPinned && (pinnedRootCount > 0 || canClear || dragActive)) || pinnedTransferGateActive,
   );
   const pinnedDividerHidden = $derived(pinnedRootCount === 0 && !dragActive);
+  const pinnedFoldedKey = $derived(`sidebarPinnedFolded.${spaceId}`);
+  const pinnedFolded = $derived(isPinned && getSetting(pinnedFoldedKey, "false") === "true");
+  // The pinned area's head shows while there is something to fold; on an empty list the drag's
+  // own drop label does the talking, so the head only joins then.
+  const showPinnedHead = $derived(isPinned && (hasTabs || dragActive));
+  // A drag aiming at the folded pinned area opens it so the drop can aim inside. A pinned active
+  // tab keeps its own row shown in the fold, as a folded tray keeps its active row.
+  const pinnedCollapsed = $derived(
+    pinnedAreaCollapsed(pinnedFolded, sidebarDrag?.target?.id === rootZone.id),
+  );
+  // What the folded pinned area keeps shown: its active row.
+  const pinnedActiveEntry = $derived(
+    isPinned && activeTab?.isPinned === true
+      ? dndItemsForSidebarItems(rootItems.filter((item) => item.id === activeTab.id), section)[0]
+      : undefined,
+  );
+  const pinnedRowsId = $derived(`pinned-rows-${spaceId}`);
+
+  function setPinnedFolded(folded: boolean): void {
+    setSetting(pinnedFoldedKey, String(folded));
+  }
+
+  function handlePinnedHeadKeydown(event: KeyboardEvent): void {
+    if (event.key === "Enter" || event.key === " ") setPinnedFolded(!pinnedFolded);
+    else if (event.key === "ArrowRight" && pinnedCollapsed) setPinnedFolded(false);
+    else if (event.key === "ArrowLeft" && !pinnedCollapsed) setPinnedFolded(true);
+    else return;
+    event.preventDefault();
+    event.stopPropagation();
+  }
+
+  // Folded like a tray: the rows stay mounted through the fold, then leave the tree.
+  let lastPinnedCollapsed: boolean | null = null;
+  $effect(() => {
+    const collapsed = pinnedCollapsed;
+    if (lastPinnedCollapsed === null || collapsed === lastPinnedCollapsed) {
+      lastPinnedCollapsed = collapsed;
+      return;
+    }
+    lastPinnedCollapsed = collapsed;
+    startGroupMotion("pinned", !collapsed);
+  });
+  const pinnedMotion = $derived.by(() => {
+    const motion: typeof groupMotion = groupMotion;
+    return motion?.key === "pinned" ? motion : null;
+  });
+  const pinnedRowsMounted = $derived(!pinnedCollapsed || !!pinnedMotion);
   const folderContentUnmountDelayMs = MOTION.folderCollapseMs;
   let renamingFolderId: string | null = $state(null);
   // The color picked in a folder's editor, painted on its block and rail before it is applied, and kept until the
@@ -940,6 +988,8 @@
   // The tree is one Tab stop, as in a Finder sidebar: the focused row, else the active tab when
   // every folder above it is open, else the first row.
   const tabStopId = $derived.by((): string | null => {
+    // Folded, the head carries the pinned tree's one Tab stop: its rows are out of the tree.
+    if (isPinned && pinnedCollapsed) return null;
     if (focusedItemId) return focusedItemId;
     let rootId: string | undefined = activeTabId;
     for (let id = parentFolderIdById.get(activeTabId); id; id = parentFolderIdById.get(id)) {
@@ -1049,8 +1099,9 @@
       return;
     }
     if (event.altKey || event.metaKey || event.ctrlKey || event.shiftKey) return;
-    // The shown rows of the whole Space, pinned and unpinned, as in a Finder sidebar.
-    const rows = Array.from((row.closest(".space-page") ?? document).querySelectorAll<HTMLElement>("[role=treeitem]"))
+    // The shown rows of the whole Space, pinned and unpinned, as in a Finder sidebar. The pinned
+    // fold head is a control over the rows, not a row: the walk skips it so Home lands on a tab.
+    const rows = Array.from((row.closest(".space-page") ?? document).querySelectorAll<HTMLElement>("[role=treeitem]:not(.pinned-head)"))
       .filter((candidate) => candidate.getClientRects().length > 0 && !candidate.closest("[aria-hidden=true], [inert]"));
     const index = rows.indexOf(row);
     let next: HTMLElement | null | undefined;
@@ -1747,7 +1798,60 @@
           onCancel: resetSidebarDrag,
         }}
       >
-        {@render zoneItems()}
+        {#if showPinnedHead}
+          <div
+            class="pinned-head"
+            class:folded={pinnedCollapsed}
+            role="treeitem"
+            aria-level={1}
+            aria-selected={false}
+            aria-expanded={!pinnedCollapsed}
+            aria-controls={pinnedRowsId}
+            aria-label={t("tabSection.pinnedTabs")}
+            tabindex={interactive && pinnedCollapsed ? 0 : -1}
+            onclick={() => interactive && setPinnedFolded(!pinnedFolded)}
+            onkeydown={handlePinnedHeadKeydown}
+          >
+            <span class="pinned-head-label">{t("tabSection.pinnedTabs")}</span>
+            <span class="pinned-head-count">{rootItems.length}</span>
+            <span class="pinned-head-chevron" aria-hidden="true">
+              <svg width="10" height="10" viewBox="0 0 10 10" fill="none">
+                <path d="M3.75 2.25 6.5 5 3.75 7.75" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" />
+              </svg>
+            </span>
+          </div>
+        {/if}
+        {#if pinnedCollapsed && !pinnedRowsMounted && pinnedActiveEntry}
+          <div
+            class={slotClass}
+            use:dndItem={{
+              item: pinnedActiveEntry,
+              zoneId: rootZone.id,
+              disabled: isShadowItem(pinnedActiveEntry) || !interactive,
+              onCancel: resetSidebarDrag,
+              onDropOutsideWindow: moveTabOutOfWindow,
+            }}
+          >
+            {@render rootItemContent(pinnedActiveEntry, null)}
+          </div>
+        {/if}
+        <div
+          class="folder-contents-shell pinned-shell"
+          class:open={!pinnedCollapsed}
+          class:collapsed={pinnedCollapsed}
+          class:expanding={pinnedMotion?.open === true}
+          id={pinnedRowsId}
+          aria-hidden={pinnedCollapsed}
+          style={`--folder-collapse-duration: ${folderContentUnmountDelayMs}ms;`}
+        >
+          <div class="folder-contents-clip">
+            {#if pinnedRowsMounted}
+              <div class="pinned-rows" role="group">
+                {@render zoneItems()}
+              </div>
+            {/if}
+          </div>
+        </div>
       </div>
     </div>
   </div>
@@ -1955,6 +2059,95 @@
     letter-spacing: 0;
     white-space: nowrap;
     text-overflow: ellipsis;
+  }
+
+  /* With its head showing, an empty pinned list needs no second label: the head is the
+     affordance, laid out as the row it is rather than centered like the label it replaces. */
+  .pinned-list.drag-active.is-empty:has(> .pinned-head) {
+    display: block;
+    height: auto;
+    min-height: 32px;
+    padding: 0;
+  }
+
+  .pinned-list.drag-active.is-empty:has(> .pinned-head)::before,
+  .pinned-list.drag-active.is-empty:has(> .pinned-head)::after {
+    content: none;
+  }
+
+  /* A tray head's quiet row: same 32px, same hover, its chevron turning on the fold. */
+  .pinned-head {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    height: 32px;
+    padding: 0 8px;
+    box-sizing: border-box;
+    border-radius: var(--radius-md);
+    font-size: var(--font-size-md);
+    font-weight: var(--font-weight-medium);
+    color: var(--text-secondary);
+    cursor: pointer;
+    transition:
+      background var(--transition-fast),
+      color var(--transition-fast);
+  }
+
+  .pinned-head:hover {
+    background: var(--bg-hover);
+  }
+
+  .pinned-head:focus-visible {
+    outline: var(--focus-outline);
+    outline-offset: -2px;
+  }
+
+  .pinned-head.folded {
+    color: var(--text-primary);
+  }
+
+  .pinned-head-label {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+
+  .pinned-head-count {
+    flex: none;
+    font-weight: var(--font-weight-regular);
+    font-variant-numeric: tabular-nums;
+    color: var(--text-muted);
+  }
+
+  .pinned-head-chevron {
+    flex: none;
+    display: grid;
+    place-items: center;
+    width: 20px;
+    height: 20px;
+    margin-right: -2px;
+    color: var(--text-muted);
+    transform: rotate(90deg);
+    transition: transform var(--motion-duration-normal) var(--motion-ease-spring);
+  }
+
+  .pinned-head.folded .pinned-head-chevron {
+    transform: none;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .pinned-head-chevron {
+      transition: none;
+    }
+  }
+
+  /* The folding shell's rows keep the list's own grid and gap. */
+  .pinned-rows {
+    display: grid;
+    gap: var(--sidebar-tab-row-gap);
+    min-width: 0;
   }
 
   .tab-list-shell {

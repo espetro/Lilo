@@ -1,6 +1,7 @@
 import AppKit
 import GRDB
 import OSLog
+import PluginCore
 import ScreenCaptureKit
 
 /// App-wide browser services. Windows present them; none of them belongs to a window.
@@ -115,6 +116,51 @@ final class BrowserContext {
         meetings = controller
         return controller
     }
+    private(set) var plugins: PluginHost?
+    /// One per app, like the meetings: a second host would run each enabled plugin twice, and the
+    /// panel's Stop would not reach a sidecar the agent surface spawned. Its `pluginsChanged`
+    /// reaches every window, whichever one's panel asked for the rows.
+    func pluginHost(settingsStore: SettingsStore) -> PluginHost {
+        if let plugins { return plugins }
+        let host = PluginHost(
+            settingsStore: settingsStore,
+            tabs: PluginTabsAdapter(windows: windows, browserState: browserState)
+        )
+        host.listExtensions = { [weak self] in await self?.pluginExtensionInventory() ?? [] }
+        host.onChanged = { [weak self, weak host] in
+            guard let self else { return }
+            Task { @MainActor in
+                guard let rows = await host?.pluginRows() else { return }
+                for window in windows.windows { window.bridgeRouter.send(event: "pluginsChanged", data: ["plugins": rows]) }
+            }
+        }
+        host.onPanelsChanged = { [weak self, weak host] in
+            guard let self, let rows = host?.pluginPanelRows() else { return }
+            for window in windows.windows { window.bridgeRouter.send(event: "pluginPanelsChanged", data: ["panels": rows]) }
+        }
+        plugins = host
+        return host
+    }
+
+    /// Installed browser extensions across profiles, stripped to inventory facts for `extensions:read`.
+    private func pluginExtensionInventory() async -> [PluginExtension] {
+        guard let dbManager,
+              let rows = try? await ExtensionStorage.loadAllByProfile(dbPool: dbManager.globalPool) else { return [] }
+        return rows.keys.sorted().flatMap { profileId in
+            (rows[profileId] ?? []).map {
+                PluginExtension(profileId: profileId, id: $0.id, name: $0.name, version: $0.version, isEnabled: $0.isEnabled)
+            }
+        }
+    }
+
+    /// ConversationHost sees no plugin types: session hooks go through the one host when it exists.
+    func emitPluginSessionEvent(_ method: String, params: [String: Any], journal: URL? = nil) async {
+        guard let settingsStore else { return }
+        await pluginHost(settingsStore: settingsStore).emitSessionEvent(
+            method, params: params.mapValues { JSONValue(any: $0) }, journal: journal
+        )
+    }
+
     lazy var agentControl = AgentControl(context: self)
     lazy var conversations: ConversationHost = {
         let host = ConversationHost(directory: URL(fileURLWithPath: BuildIdentity.appSupportDirectory).appending(path: "Agents"))

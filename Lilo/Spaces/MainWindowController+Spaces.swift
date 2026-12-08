@@ -213,6 +213,8 @@ extension MainWindowController {
             }
             tabIds = sourceSnapshot.spaceTab.tabIds(inFolder: id)
         }
+        // A Peek shares its tab's data store, which a move to another profile leaves behind.
+        if !canCarryTabEngineBetweenSpaces(from: sourceSpace, to: targetSpace) { tabIds.forEach { closePeeks(over: $0) } }
 
         // A tab keeps its extension identity into a space of its profile and privacy that is already a window to extensions,
         // and moves there (tabs.onDetached and onAttached); otherwise it closes, and opens again once that space is shown.
@@ -425,6 +427,8 @@ extension MainWindowController {
         isPerformingSpaceSwitch = true
         defer {
             isPerformingSpaceSwitch = false
+            // A Space left without an active tab activates none: the Peek of the one left goes out of sight.
+            refreshPagePeeks()
         }
 
         let previousSpaceId = tabManager.currentSpaceId

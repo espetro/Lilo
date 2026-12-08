@@ -56,6 +56,12 @@ final class WKWebViewTab: NSObject {
         /// Open a right-clicked link in a freshly created ephemeral private space and switch to it.
         func tab(_ tab: WKWebViewTab, openLinkInNewPrivateSpace url: URL)
         func tab(_ tab: WKWebViewTab, openLinkInNewWindow url: URL)
+        /// Open a right-clicked link in a split view beside the tab, or in a Little window.
+        func tab(_ tab: WKWebViewTab, openLinkInSplitView url: URL)
+        func tab(_ tab: WKWebViewTab, openLinkInLittleWindow url: URL)
+        /// Whether the link menu offers those two items for this tab.
+        func tabOffersSplitView(_ tab: WKWebViewTab) -> Bool
+        func tabOffersLittleWindow(_ tab: WKWebViewTab) -> Bool
         /// Names the search engine in the page's context menu.
         var searchEngineName: String { get }
         /// Opens the default search engine's results for `text` in a new tab.
@@ -92,6 +98,8 @@ final class WKWebViewTab: NSObject {
         func tabRequestsForeground(_ tab: WKWebViewTab)
         /// A call outside activation resumed this frozen tab.
         func tabDidWake(_ tab: WKWebViewTab)
+        /// The page was suspended in place or resumed.
+        func tab(_ tab: WKWebViewTab, didUpdateSleeping isSleeping: Bool)
         /// The page handed us raw bytes to save to a file (blob/canvas export).
         func tab(_ tab: WKWebViewTab, saveData data: Data, suggestedFilename: String, mimeType: String, originatingURL: URL)
         /// The user asked to bookmark the current page (page context menu / Cmd+D).
@@ -220,10 +228,22 @@ final class WKWebViewTab: NSObject {
     var pendingAgentUploads: [URL]?
     /// The viewport an agent set with resize_window: it stays through every move of the view.
     var agentViewport: NSSize?
+    /// The responsive-design preview of this tab, set from the Develop menu or the chrome's device
+    /// toolbar. It owns the view's size and the page's zoom, DPR and user agent while it is on.
+    var responsiveMode: ResponsiveMode? {
+        didSet {
+            guard responsiveMode != oldValue else { return }
+            applyResponsiveMode()
+        }
+    }
 
     /// Fills `bounds`, or keeps the agent's viewport: centered on an axis it is smaller on, like a device
     /// preview, else from the top left.
     func fitView(in bounds: NSRect) {
+        if let mode = responsiveMode {
+            fitResponsiveView(mode, in: bounds)
+            return
+        }
         guard let size = agentViewport else {
             view.frame = bounds
             view.autoresizingMask = [.width, .height]
@@ -243,6 +263,58 @@ final class WKWebViewTab: NSObject {
         view.frame = NSRect(x: x, y: y, width: size.width, height: size.height)
     }
 
+    // MARK: - Responsive design
+
+    /// The scale at which the chosen viewport fits the window: at most 1, so the preview is never
+    /// blown up past its own pixels.
+    static func responsiveScale(viewport: NSSize, in bounds: NSRect) -> CGFloat {
+        guard viewport.width > 0, viewport.height > 0, bounds.width > 0, bounds.height > 0 else { return 1 }
+        return min(1, bounds.width / viewport.width, bounds.height / viewport.height)
+    }
+
+    /// Draws the page at the chosen viewport, scaled to fit the window and centered in it, as a device
+    /// preview sits on a desk.
+    private func fitResponsiveView(_ mode: ResponsiveMode, in bounds: NSRect) {
+        let scale = Self.responsiveScale(viewport: mode.size, in: bounds)
+        let width = (mode.size.width * scale).rounded()
+        let height = (mode.size.height * scale).rounded()
+        view.wantsLayer = true
+        view.layer?.cornerRadius = WindowFrameView.contentCornerRadius
+        view.layer?.masksToBounds = true
+        view.autoresizingMask = [.minXMargin, .maxXMargin, .minYMargin, .maxYMargin]
+        view.frame = NSRect(
+            x: (bounds.midX - width / 2).rounded(),
+            y: (bounds.midY - height / 2).rounded(),
+            width: width,
+            height: height
+        )
+    }
+
+    /// Applies the preview to the page: the zoom that makes the viewport fit the drawn size, the
+    /// device pixel ratio and the user agent.
+    func applyResponsiveMode() {
+        guard let mode = responsiveMode else {
+            webView.customUserAgent = nil
+            setResponsiveDeviceScaleFactor(0)
+            return
+        }
+        let scale = Self.responsiveScale(viewport: mode.size, in: unsafe view.superview?.bounds ?? .zero)
+        // The page's zoom is the inverse of the drawn scale: a viewport drawn at half its size is
+        // zoomed in twice, so the page's CSS viewport stays the chosen one.
+        webView.pageZoom = CGFloat(1 / scale)
+        setResponsiveDeviceScaleFactor(mode.deviceScaleFactor)
+        webView.customUserAgent = mode.mobileUserAgent ? ResponsiveMode.mobileUserAgent : nil
+    }
+
+    /// The tab's forced device pixel ratio; 0 when the screen's applies. A private WebKit API: a
+    /// macOS without it keeps the screen's ratio.
+    private func setResponsiveDeviceScaleFactor(_ factor: CGFloat) {
+        let selector = NSSelectorFromString("_setOverrideDeviceScaleFactor:")
+        guard webView.responds(to: selector) else { return }
+        typealias Setter = @convention(c) (AnyObject, Selector, CGFloat) -> Void
+        unsafe unsafeBitCast(webView.method(for: selector), to: Setter.self)(webView, selector, factor)
+    }
+
     var effectivePermissionUsageState: WebPermissionUsageState {
         var state = permissionUsageState
         state.usesScreen = state.usesScreen || isTabShareSource
@@ -253,6 +325,8 @@ final class WKWebViewTab: NSObject {
         onOpenInNewTab: { [weak self] url in if let self { delegate?.tab(self, didCreateNewTab: url, inBackground: true) } },
         onOpenInPrivateSpace: { [weak self] url in if let self { delegate?.tab(self, openLinkInNewPrivateSpace: url) } },
         onOpenInNewWindow: { [weak self] url in if let self { delegate?.tab(self, openLinkInNewWindow: url) } },
+        onOpenInSplitView: { [weak self] url in if let self { delegate?.tab(self, openLinkInSplitView: url) } },
+        onOpenInLittleWindow: { [weak self] url in if let self { delegate?.tab(self, openLinkInLittleWindow: url) } },
         onTogglePiP: { [weak self] in self?.togglePictureInPicture() },
         onBookmark: { [weak self] in if let self { delegate?.tabRequestsBookmark(self) } },
         onHideElement: { [weak self] in if let self { delegate?.tabRequestsHideElement(self) } },
@@ -642,6 +716,7 @@ final class WKWebViewTab: NSObject {
         guard !isFrozen, lentToExtensionAt.map({ now.timeIntervalSince($0) >= 2 }) ?? true else { return }
         isFrozen = true
         freezer.freeze(webView)
+        delegate?.tab(self, didUpdateSleeping: true)
         if let adapter = tabManager?.tabAdapter(for: id) { tabManager?.reportExtensionTabChange(of: adapter, ["frozen"]) }
     }
 
@@ -650,6 +725,7 @@ final class WKWebViewTab: NSObject {
     func resume(completion: @escaping () -> Void = {}) {
         guard isFrozen, !isPageLost else { return completion() }
         isFrozen = false
+        delegate?.tab(self, didUpdateSleeping: false)
         if let adapter = tabManager?.tabAdapter(for: id) { tabManager?.reportExtensionTabChange(of: adapter, ["frozen"]) }
         freezer.resume(webView) { [weak self] in
             self?.capturePageColorIfStale()
@@ -1695,6 +1771,10 @@ extension WKWebViewTab.Delegate {
     func tab(_ tab: WKWebViewTab, openAgentPopupWith configuration: WKWebViewConfiguration, url: URL?) -> WKWebView? { nil }
     func tab(_ tab: WKWebViewTab, openLinkInNewPrivateSpace url: URL) {}
     func tab(_ tab: WKWebViewTab, openLinkInNewWindow url: URL) {}
+    func tab(_ tab: WKWebViewTab, openLinkInSplitView url: URL) {}
+    func tab(_ tab: WKWebViewTab, openLinkInLittleWindow url: URL) {}
+    func tabOffersSplitView(_ tab: WKWebViewTab) -> Bool { false }
+    func tabOffersLittleWindow(_ tab: WKWebViewTab) -> Bool { false }
     var searchEngineName: String { "Google" }
     func tab(_ tab: WKWebViewTab, searchWebFor text: String) {}
     var imageSearchEngineName: String { "Google Lens" }
@@ -1721,6 +1801,7 @@ extension WKWebViewTab.Delegate {
     func tab(_ tab: WKWebViewTab, didHoverLink href: String?) {}
     func tabRequestsForeground(_ tab: WKWebViewTab) {}
     func tabDidWake(_ tab: WKWebViewTab) {}
+    func tab(_ tab: WKWebViewTab, didUpdateSleeping isSleeping: Bool) {}
     func tab(_ tab: WKWebViewTab, saveData data: Data, suggestedFilename: String, mimeType: String, originatingURL: URL) {}
     func tabRequestsBookmark(_ tab: WKWebViewTab) {}
     var hidesElements: Bool { false }
@@ -1854,7 +1935,9 @@ extension WKWebViewTab: WKNavigationDelegate {
             return .cancel
         }
 
-        if isMainFrame, navigationAction.navigationType == .linkActivated, let url, url.scheme == "https" || url.scheme == "http",
+        // Shift-click peeks a link in any frame, as Command-click opens one; a pinned tab's own peeks are the page's links.
+        if isMainFrame || navigationAction.modifierFlags.contains(.shift),
+           navigationAction.navigationType == .linkActivated, let url, url.scheme == "https" || url.scheme == "http",
            delegate?.tab(self, peeksLink: url, modifierFlags: navigationAction.modifierFlags) == true {
             return .cancel
         }
@@ -2471,7 +2554,7 @@ extension WKWebViewTab: WKUIDelegate {
             let linkURL = unsafe ContextMenuBuilder.linkURL(from: element)
             contextMenuTarget = unsafe (ContextMenuBuilder.frameInfo(from: element), linkURL)
             unsafe adoptExtensionContextMenuItems?(menu)
-            unsafe contextMenuBuilder.build(menu, linkURL: linkURL, imageURL: ContextMenuBuilder.imageURL(from: element) ?? ContextMenuBuilder.mediaURL(from: element), element: element, offersNewWindow: !(delegate?.prefersSingleWindow ?? false), offersHideElement: delegate?.hidesElements ?? false, searchEngineName: delegate?.searchEngineName, imageSearchEngineName: delegate?.imageSearchEngineName)
+            unsafe contextMenuBuilder.build(menu, linkURL: linkURL, imageURL: ContextMenuBuilder.imageURL(from: element) ?? ContextMenuBuilder.mediaURL(from: element), element: element, offersNewWindow: !(delegate?.prefersSingleWindow ?? false), offersSplitView: delegate?.tabOffersSplitView(self) ?? false, offersLittleWindow: delegate?.tabOffersLittleWindow(self) ?? false, offersHideElement: delegate?.hidesElements ?? false, searchEngineName: delegate?.searchEngineName, imageSearchEngineName: delegate?.imageSearchEngineName)
             unsafe completionHandler(menu)
         }
     }

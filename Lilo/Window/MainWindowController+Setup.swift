@@ -200,6 +200,7 @@ extension MainWindowController {
         for popup in pagePopups.values where context.browserState.owningSpaceId(forTab: popup.openerTabId) == tabManager.currentSpaceId {
             popup.window?.backgroundColor = resolvedColor
             popup.engine.applyPageBackgroundColor(surfaceColor)
+            popup.peekView?.surfaceColor = surfaceColor
         }
         for little in littleWindows.values where little.spaceId == tabManager.currentSpaceId {
             little.window.backgroundColor = resolvedColor
@@ -687,6 +688,13 @@ extension MainWindowController {
             engineFactory.setFeatureFlagOverrides(overrides)
         }
 
+        // The plugins panel's native side, on the app's one host: the agent surface's sessions
+        // are these, so the panel's Stop reaches them. The handler retains the host through the router.
+        // The launch refresh lets enabled plugins that hold `schedule` collect fires that landed while quit.
+        let pluginHost = context.pluginHost(settingsStore: settingsStore)
+        bridgeRouter.register(handler: PluginsBridgeHandler(host: pluginHost, bridgeRouter: bridgeRouter, windowProvider: { [weak self] in self?.window }))
+        Task { await pluginHost.refresh() }
+
         let downloadHandler = DownloadBridgeHandler(
             downloadManager: context.downloadManager,
             bridgeRouter: bridgeRouter,
@@ -1017,7 +1025,7 @@ extension MainWindowController {
         if !isSplitPane, contentContainerView.subviews.last !== nextView {
             contentContainerView.addSubview(nextView, positioned: .above, relativeTo: nil)
         }
-        (contentContainerView as? ContentContainerView)?.updateStage(under: nextView, fixedSize: !isSplitPane && engine.agentViewport != nil)
+        (contentContainerView as? ContentContainerView)?.updateStage(under: nextView, fixedSize: !isSplitPane && (engine.agentViewport != nil || engine.responsiveMode != nil))
 
         processOutgoingContentViews(outgoingViews)
         nextView.isHidden = false
@@ -1029,7 +1037,8 @@ extension MainWindowController {
         layoutSplitContent()
         StartupMetrics.markOnce("firstContentViewShown")
         // An agent tab may live in another profile than this window's: its zoom stays what the agent measures with.
-        if !engine.isAgentControlled {
+        // A responsive preview owns its zoom too, so the site's stored zoom does not fight the viewport.
+        if !engine.isAgentControlled, engine.responsiveMode == nil {
             if let settingsStore = context.settingsStore {
             profileContext?.zoom.applyZoom(to: engine, forURL: engine.currentURL, default: settingsStore.defaultZoom)
         }

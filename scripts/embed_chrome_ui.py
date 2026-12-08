@@ -8,14 +8,35 @@ output_path = os.path.join(root, "Lilo", "Generated", "ChromeUIAssets.swift")
 
 # Total-bundle budget: a runaway bundle fails the build in CI rather than silently bloating the
 # binary and slowing cold start.
-# Six locales fit the base budget. Additional deferred message and emoji catalogs get
-# 280 KB each, enough for the largest existing locale without growing the first-frame budget.
+# Six locales fit the base budget, plus 20 KB for the community-plugin manager (measured at
+# 18.8 KB in the phase-0 diff), 15 KB for plugin notch panels (measured at
+# 14.6 KB in the phase-2 diff), and 3 KB for the plugins' cost readout (measured at
+# 2.9 KB in the phase-4 diff). Additional deferred message and emoji catalogs get 280 KB each,
+# enough for the largest existing locale without growing the first-frame budget.
+# Fork: the background agent tabs strip (the agent profile picker and the plugin manager's
+# permission switches) adds 10.1 KB to the bundle, measured on 2026.12.02.
+# Fork: the responsive-design device toolbar adds 11.8 KB to the bundle and 1.1 KB to the first
+# frame, measured on 2026.12.06.
+# Fork: the per-space collapsible background agent tabs group adds 1.9 KB to the bundle and the
+# first frame, measured on 2026.12.06.
+# Fork: the foldable pinned tabs head adds 3.9 KB to the bundle and 3.8 KB to the first frame,
+# measured on 2026.12.06.
+# Fork: the divider's narrow-range rule adds 105 bytes to the bundle and the first frame,
+# measured on 2026.12.06.
+# Fork: the agentsKeepTabs setting row and its label in every catalog add 5.1 KB to the bundle,
+# measured on 2026.12.08.
+# Fork: the Agents popover's past-conversations list, its search and the conversation rename
+# affordances add 7.7 KB to the bundle and 48 bytes to the first frame, measured on 2026.12.08.
 catalog_dir = os.path.join(root, "lilo-ui", "src", "lib", "i18n", "locales")
 catalog_count = sum(name.endswith(".json") for name in os.listdir(catalog_dir))
-max_embedded_bytes = 2_032_500 + max(0, catalog_count - 6) * 280_000
+max_embedded_bytes = 2_115_576 + max(0, catalog_count - 6) * 280_000
 # The part of it loaded before the chrome's first frame, which every launch parses.
 # Includes script-aware locale resolution and registration; catalogs stay deferred.
-max_first_frame_bytes = 587_914 + max(0, catalog_count - 6) * 128
+# Fork: upstream calibrates 587_914; develop-only UI (the dozing ring, agent split controls,
+# the beta release row, the conversation placement surfaces, the agent profile picker) adds about
+# 9.2 KB to the first frame until the work lands upstream; 128 bytes are bundle-layout slack so a
+# lazy chunk's hash churn cannot fail an unchanged first frame.
+max_first_frame_bytes = 604_270 + max(0, catalog_count - 6) * 128
 
 mime_types = {
     ".html": "text/html",

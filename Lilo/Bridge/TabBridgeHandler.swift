@@ -119,6 +119,7 @@ final class TabBridgeHandler: BridgeHandler {
         "translatePage",
         "showFindBar",
         "toggleReader",
+        "setResponsiveMode",
         "copyPageURL",
         "togglePinActiveTab",
         "duplicateActiveTab",
@@ -135,6 +136,7 @@ final class TabBridgeHandler: BridgeHandler {
         "showChanges",
         "splitTab",
         "unsplitTab",
+        "maximizeSplitPane",
         "splitURL",
         "openDroppedLinks",
         "peekURL",
@@ -246,6 +248,7 @@ final class TabBridgeHandler: BridgeHandler {
         case "returnTabHome":
             withTabContext(message) { tab, _ in
                 guard tab.isPinned || tab.isBookmarked, let home = tab.homeURL else { return }
+                windowController?.closePeeks(over: tab.id)
                 tabManager.load(home, inTab: tab.id)
             }
 
@@ -291,15 +294,18 @@ final class TabBridgeHandler: BridgeHandler {
             navigate(to: typedURL(message), with: tabManager)
 
         case "goBack":
+            windowController?.closePeeks(over: tabManager.activeOpenTabId)
             tabManager.activeEngineTab?.goBack()
 
         case "goForward":
+            windowController?.closePeeks(over: tabManager.activeOpenTabId)
             tabManager.activeEngineTab?.goForward()
 
         case "openHistoryInNewTab":
             windowController?.openHistoryInNewTab(forward: message.bool("forward"), inBackground: !message.bool("foreground"))
 
         case "reload":
+            windowController?.closePeeks(over: tabManager.activeOpenTabId)
             tabManager.reloadActiveTab()
 
         case "showCachedCopy":
@@ -326,6 +332,9 @@ final class TabBridgeHandler: BridgeHandler {
 
         case "toggleReader":
             windowController?.toggleReader(nil)
+
+        case "setResponsiveMode":
+            windowController?.setResponsiveMode(responsiveMode(from: message))
 
         case "copyPageURL":
             windowController?.copyCurrentURL(nil)
@@ -411,6 +420,9 @@ final class TabBridgeHandler: BridgeHandler {
 
         case "unsplitTab":
             if let tabId = message.uuid("tabId") { windowController?.unsplitTab(tabId) }
+
+        case "maximizeSplitPane":
+            if let tabId = message.uuid("tabId") { windowController?.maximizeSplitPane(tabId) }
 
         case "closeSplitView":
             windowController?.closeSplitView(nil)
@@ -595,6 +607,17 @@ final class TabBridgeHandler: BridgeHandler {
         body(tab, spaceId)
     }
 
+    /// The chrome's device toolbar: a width and height make a preview, no size turns it off.
+    private func responsiveMode(from message: BridgeMessage) -> ResponsiveMode? {
+        guard let width = message.cgFloat("width"), let height = message.cgFloat("height"),
+              width >= 100, height >= 100 else { return nil }
+        return ResponsiveMode(
+            size: NSSize(width: width, height: height),
+            deviceScaleFactor: message.cgFloat("deviceScaleFactor") ?? 0,
+            mobileUserAgent: message.bool("mobileUserAgent")
+        )
+    }
+
     /// Resolve the folder named by the message's `id` and run `body` (which applies the state
     /// command and returns whether it succeeded); returns `[:]` on success, nil otherwise.
     private func withFolder(_ message: BridgeMessage, _ body: (TabFolder) -> Bool) -> Any? {
@@ -685,6 +708,7 @@ final class TabBridgeHandler: BridgeHandler {
         if let tabId = message.uuid("tabId") {
             guard tabManager.context(for: tabId)?.spaceId == spaceId,
                   tryApplyStateCommand(.activateTab(spaceId: spaceId, tabId: tabId)) != nil else { return }
+            windowController.closePeeks(over: tabId)
             tabManager.load(first, inTab: tabId)
             tabManager.activateTabRuntime(id: tabId)
             return
@@ -731,6 +755,7 @@ final class TabBridgeHandler: BridgeHandler {
         }
         // A terminal has no page to navigate: the URL opens in a new tab.
         if let id = tabManager.activeTabId, tabManager.activeEngineTab != nil {
+            windowController?.closePeeks(over: id)
             tabManager.load(url, inTab: id)
             if let engine = tabManager.activeEngineTab { windowController?.focusContent(engine.view) }
         } else {

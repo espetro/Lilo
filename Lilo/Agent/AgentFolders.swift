@@ -21,7 +21,7 @@ extension AgentControl {
         guard let tabId = session.conversationTabId, let (spaceId, tab) = context?.browserState.durableTab(for: tabId),
               let space = context?.spaceManager?.space(with: spaceId) else { return }
         session.conversationSpaceId = spaceId
-        session.folders[nil] = tab.groupId
+        session.folders[nil] = context?.conversations.conversations[tabId]?.folderId ?? tab.groupId
         session.profileId = space.profileId
     }
 
@@ -44,10 +44,10 @@ extension AgentControl {
         if context.browserState.space(id: space.id) == nil {
             context.browserState.storeSpace(id: space.id, snapshot: commander.restoredSpaceSnapshot(for: space))
         }
-        // Past agents' task folders go before the first agent of this run: each starts in a clean space.
-        // So do blank tabs outside them, which no agent opens, unless a window shows one. A folder the
-        // user made or locked stays.
-        if cleanedAgentsSpaceIds.insert(space.id).inserted {
+        // With "Keep agent tabs" off, past agents' task folders go before the first agent of this run:
+        // each starts in a clean space. So do blank tabs outside them, which no agent opens, unless a
+        // window shows one. A folder the user made or locked stays.
+        if settings.get("agentsKeepTabs") == "false", cleanedAgentsSpaceIds.insert(space.id).inserted {
             for folder in context.browserState.structuralProjection(forSpace: space.id)?.folders ?? []
             where folder.isAgentOwned && folder.lock == nil {
                 _ = try? commander.applyBrowserCommand(.deleteFolderWithTabs(spaceId: space.id, folderId: folder.id))
@@ -134,6 +134,7 @@ extension AgentControl {
 
     /// A conversation that ended takes its folders and tabs along: nobody drives them any more. While a
     /// window shows its Agents space they stay under the user's eyes, until the next run's cleanup.
+    /// A session end is the only trigger: a window closing or hiding deletes nothing.
     func dropFolders(of session: AgentSession) {
         // A conversation's folder is the conversation's: it outlives the agent's connection.
         guard session.conversationSpaceId == nil, let context, let spaceId = agentsSpaceId(of: session) else { return }
@@ -320,6 +321,12 @@ extension AgentControl {
     /// A tab the agent left alone `sleepDelay`, parked or covered by the shown tab, stops drawing: WebKit sees it hidden, so
     /// its animation frames stop, while its scripts, timers and network keep running, throttled. Nobody sees it, and the agent mostly thinks.
     func sleepWhenIdle(tabNumber: Int) {
+        // The call settled: its App Nap assertion ends unless a sibling call on the same tab still runs.
+        if let id = tabNumbers.first(where: { $0.value == tabNumber })?.key,
+           !sessions.contains(where: { $0.tabCalls.values.contains { $0.tab == tabNumber } }),
+           let assertion = napAssertions.removeValue(forKey: id) {
+            Self.endNapAssertion(assertion)
+        }
         DispatchQueue.main.asyncAfter(deadline: .now() + Self.sleepDelay) { [weak self] in
             guard let self, let id = tabNumbers.first(where: { $0.value == tabNumber })?.key, !profilingTabIds.contains(id),
                   !sessions.contains(where: { $0.tabCalls.values.contains { $0.tab == tabNumber } }),
@@ -344,8 +351,12 @@ extension AgentControl {
 
     /// Back at full rate before a tool acts: WebKit hears the page is visible again before the tool reads or clicks it.
     func wake(tabNumber: Int) async {
-        guard let id = tabNumbers.first(where: { $0.value == tabNumber })?.key, sleepingTabIds.remove(id) != nil,
-              let engine = context?.browserState.liveEngine(forTab: id) else { return }
+        guard let id = tabNumbers.first(where: { $0.value == tabNumber })?.key else { return }
+        // App Nap off for the call on this tab, allowing the system to idle-sleep still.
+        if napAssertions[id] == nil {
+            napAssertions[id] = Self.beginNapAssertion(.userInitiatedAllowingIdleSystemSleep, "An agent is working in a tab")
+        }
+        guard sleepingTabIds.remove(id) != nil, let engine = context?.browserState.liveEngine(forTab: id) else { return }
         engine.isAgentSleeping = false
         engine.setWindowOcclusionDetection(false)
         engine.view.isHidden = true
@@ -357,6 +368,17 @@ extension AgentControl {
         await withCheckedContinuation { continuation in
             unsafe unsafeBitCast(webView.method(for: selector), to: After.self)(webView, selector) { continuation.resume() }
         }
+    }
+
+    /// What `browser_config` reports for the session's tabs: `sleeping` once every tab it drives was put to
+    /// sleep, `full-rate` while any of them runs at full rate. A throttled-but-awake tab is WebKit's alone to
+    /// know, so no `throttled` shows: Lilo only observes the state it set.
+    func idlePosture(of session: AgentSession) -> String {
+        var driven = Set(isolatedTabs(of: session).map(\.id))
+        if let spaceId = agentsSpaceId(of: session) {
+            for folderId in session.folders.values { driven.formUnion(tabs(inFolder: folderId, spaceId: spaceId).map(\.id)) }
+        }
+        return !driven.isEmpty && driven.allSatisfy { sleepingTabIds.contains($0) } ? "sleeping" : "full-rate"
     }
 
     /// The name of the agent driving `tabId`, as people know it.
@@ -402,6 +424,7 @@ extension AgentControl {
                 // Undo resize_window, and stop rendering a page nobody looks at any more.
                 engine.setWindowOcclusionDetection(true)
                 sleepingTabIds.remove(id)
+                if let assertion = napAssertions.removeValue(forKey: id) { Self.endNapAssertion(assertion) }
                 engine.isAgentSleeping = false
                 profilingTabIds.remove(id)
                 AgentFrameView.remove(from: engine.wkWebView)
@@ -463,5 +486,36 @@ extension AgentControl {
 
     private func tabFolder(_ id: UUID, in spaceId: UUID) -> TabFolder? {
         context?.browserState.structuralProjection(forSpace: spaceId)?.folders.first { $0.id == id }
+    }
+
+    /// The agent tabs of Agents and isolated spaces no window shows, for the sidebar's background group.
+    /// Only closed tabs, the blank tab a space keeps and the conversation tab drop out; the user's own tabs
+    /// of a hidden space count too, since the space itself is unreachable.
+    func backgroundAgentTabs() -> [[String: Any]] {
+        guard let context else { return [] }
+        let spaceIds = Set<UUID>(context.settingsStore?.agentsSpaceIds ?? []).union(sessions.compactMap(\.isolatedSpaceId))
+        var rows: [[String: Any]] = []
+        for spaceId in spaceIds {
+            guard let projection = context.browserState.structuralProjection(forSpace: spaceId),
+                  !context.browserState.visibleSpaceIds.contains(spaceId) else { continue }
+            for tab in projection.tabs where !tab.isClosed && tab.kind != .agent && (tab.kind != .web || tab.url != nil) {
+                let owner = sessions.first { $0.isAuthorized && agentsSpaceId(of: $0) == spaceId }?.clientName
+                rows.append([
+                    "id": tab.id.uuidString,
+                    "spaceId": spaceId.uuidString,
+                    "title": tab.title.isEmpty ? Tab.placeholderTitle : tab.title,
+                    "host": tab.url?.host() ?? "",
+                    "client": owner ?? ""
+                ])
+            }
+        }
+        return rows
+    }
+
+    /// Closes a background agent tab from the sidebar: the tab's space is hidden, so the window path of
+    /// `closeTab` never applies, but it still routes through it for the engine discard and state close.
+    func closeBackgroundTab(id: UUID) throws {
+        guard let context, let (spaceId, _) = context.browserState.durableTab(for: id) else { return }
+        try closeTab(Tab(id: id, url: nil, spaceId: spaceId))
     }
 }

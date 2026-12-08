@@ -22,6 +22,7 @@ import { initSplitPaneDragStore } from "./splitPaneDrag.svelte";
 import { initKeepAwakeStore } from "./keepAwake.svelte";
 import { initAgentsStore } from "./agents.svelte";
 import { initConversationsStore } from "./conversations.svelte";
+import { initConversationSurfacesStore } from "./conversationSurfaces.svelte";
 import { initMediaStore } from "./media.svelte";
 import { initMeetingStore } from "./meeting.svelte";
 import { applyProfileInitialState, initProfileStore } from "./profiles.svelte";
@@ -35,6 +36,7 @@ import { initTabMemoryStore } from "./tabMemory.svelte";
 import { initTabRenameStore } from "./tabRename.svelte";
 import { initTabShareStore } from "./tabShare.svelte";
 import { initTabSwitcherStore } from "./tabSwitcher.svelte";
+import { initResponsiveModeStore } from "./responsiveMode.svelte";
 import { initUndoToastStore } from "./undoToast.svelte";
 import { initCaptureCardStore } from "./captureCard.svelte";
 import { initUrlBarDrawerStore } from "./urlBarDrawer.svelte";
@@ -81,6 +83,7 @@ const DEFERRED_STORES: StoreInitializer[] = [
 	initKeepAwakeStore,
 	initAgentsStore,
 	initConversationsStore,
+	initConversationSurfacesStore,
 	initMediaStore,
 	initMeetingStore,
 	initScreenshotEditor,
@@ -90,6 +93,7 @@ const DEFERRED_STORES: StoreInitializer[] = [
 	initTabRenameStore,
 	initTabShareStore,
 	initTabSwitcherStore,
+	initResponsiveModeStore,
 	initUndoToastStore,
 	initArchivedTabsStore,
 	initCaptureCardStore,
