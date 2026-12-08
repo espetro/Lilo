@@ -89,10 +89,23 @@ final class AgentFoldersTests: AgentToolTestCase {
         XCTAssertTrue(name.hasPrefix("Claude Code - "), name)
     }
 
-    func testAgentsSpaceStartsCleanEachRun() async throws {
+    /// A quit keeps the folders for the next launch, and the first agent of that launch works
+    /// beside them: nothing sweeps what the last run left.
+    func testAgentFoldersSurviveARelaunch() async throws {
         _ = try await newAgentTab()
-        client.close()
+        let spaceId = try XCTUnwrap(agentsSpaceId)
+        let userFolder = TabFolder(spaceId: spaceId, name: "Mine")
+        _ = try window.applyBrowserCommand(.createFolder(spaceId: spaceId, folder: userFolder, section: .unpinned))
+        let blank = Tab(spaceId: spaceId)
+        _ = try window.applyBrowserCommand(.createTab(spaceId: spaceId, tab: blank, activate: false))
+        let kept = Set(context.browserState.structuralProjection(forSpace: spaceId)?.folders.map(\.id) ?? []) + [userFolder.id]
+
+        context.isTerminating = true
+        defer { context.isTerminating = false }
         control.setEnabled(false)
+        client.close()
+        await pollUntil(timeout: 5) { self.control.sessions.isEmpty }
+        context.isTerminating = false
         let relaunched = AgentControl(context: context, socketURL: socketURL)
         relaunched.setEnabled(true)
         defer { relaunched.setEnabled(false) }
@@ -101,30 +114,10 @@ final class AgentFoldersTests: AgentToolTestCase {
 
         _ = await agent.callTool("tabs_create_mcp")
 
-        let folders = context.browserState.structuralProjection(forSpace: try XCTUnwrap(agentsSpaceId))?.folders ?? []
-        XCTAssertEqual(folders.count, 1, "the last run's folder is gone")
-    }
-
-    func testTheFirstAgentOfARunKeepsTheFoldersTheUserMadeOrLockedInTheAgentsSpace() async throws {
-        _ = try await newAgentTab()
-        let spaceId = try XCTUnwrap(agentsSpaceId)
-        let lockedId = try XCTUnwrap(context.browserState.structuralProjection(forSpace: spaceId)?.folders.first?.id)
-        _ = try window.applyBrowserCommand(.setFolderLock(spaceId: spaceId, folderId: lockedId, lock: FolderLock(allowsBiometrics: false)))
-        let other = try AgentTestClient(path: socketURL)
-        _ = await other.initialize(name: "Codex")
-        _ = await other.callTool("tabs_create_mcp")
-        let userFolder = TabFolder(spaceId: spaceId, name: "Mine")
-        _ = try window.applyBrowserCommand(.createFolder(spaceId: spaceId, folder: userFolder, section: .unpinned))
-        control.cleanedAgentsSpaceIds = []
-        let next = try AgentTestClient(path: socketURL)
-        _ = await next.initialize(name: "Gemini")
-
-        _ = await next.callTool("tabs_create_mcp")
-
         let left = Set(context.browserState.structuralProjection(forSpace: spaceId)?.folders.map(\.id) ?? [])
-        XCTAssertTrue(left.contains(userFolder.id), "a folder the user made stays")
-        XCTAssertTrue(left.contains(lockedId), "a locked folder stays")
-        XCTAssertEqual(left.count, 3, "the other past agent folder goes, the new agent's comes")
+        XCTAssertTrue(kept.isSubset(of: left), "the last run's folders are still there")
+        XCTAssertEqual(left.count, kept.count + 1, "the new agent's folder joins them")
+        XCTAssertTrue(isOpen(blank.id, in: spaceId), "a blank tab the space kept is no clutter to sweep")
     }
 
     func testResetWipesTheAgentsProfileAndNeverTheUsers() async throws {
@@ -194,38 +187,6 @@ final class AgentFoldersTests: AgentToolTestCase {
         let reset = await client.callTool("reset_profile")
 
         XCTAssertFalse(reset.isError, reset.text)
-    }
-
-    func testTheFirstAgentOfARunClosesBlankTabsLeftInTheAgentsSpace() async throws {
-        _ = try await newAgentTab()
-        let spaceId = try XCTUnwrap(agentsSpaceId)
-        let blank = Tab(spaceId: spaceId)
-        _ = try window.applyBrowserCommand(.createTab(spaceId: spaceId, tab: blank, activate: false))
-        control.cleanedAgentsSpaceIds = []
-
-        _ = await client.callTool("tabs_context_mcp")
-
-        XCTAssertFalse(isOpen(blank.id, in: spaceId))
-    }
-
-    func testThePastFolderTheFirstAgentOfARunDeletesLeavesTheWindowShowingIt() async throws {
-        let past = try await newAgentTab()
-        let spaceId = try XCTUnwrap(agentsSpaceId)
-        let engine = try engine(forTab: past)
-        let pastId = try tabId(of: past)
-        window.switchToSpace(spaceId)
-        window.activateTabStateFirst(id: pastId)
-        XCTAssertTrue(window.contentContainerView.subviews.last === engine.view)
-        control.cleanedAgentsSpaceIds = []
-        let next = try AgentTestClient(path: socketURL)
-        _ = await next.initialize(name: "Codex")
-
-        _ = await next.callTool("tabs_create_mcp")
-
-        XCTAssertFalse(isOpen(pastId, in: spaceId))
-        XCTAssertNotEqual(window.tabManager.activeTabId, pastId)
-        let gone = await pollUntil(timeout: 2) { engine.view.superview == nil }
-        XCTAssertTrue(gone, "the deleted tab's page leaves the window that showed it")
     }
 
     func testAnIdleAgentDoesNotHoldTheProfile() async throws {

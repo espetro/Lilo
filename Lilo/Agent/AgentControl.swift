@@ -14,8 +14,6 @@ final class AgentControl {
     private(set) weak var context: BrowserContext?
     private var server: AgentSocketServer?
     private(set) var sessions: [AgentSession] = []
-    /// Agents spaces emptied of past conversations' folders this run: each once, before the first agent works there.
-    var cleanedAgentsSpaceIds: Set<UUID> = []
     /// How long a dropped connection's session waits for lilo-mcp to reconnect (it tries for 30 seconds) before
     /// its tabs go.
     static var reconnectGrace: Duration = .seconds(35)
