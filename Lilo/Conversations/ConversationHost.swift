@@ -117,8 +117,6 @@ final class ConversationHost {
     private var diffStale: Set<UUID> = []
     /// Terminal tabs running an agent's sign-in, with the conversation waiting on each.
     private var signInTerminals: [UUID: UUID] = [:]
-    /// Closed conversations whose thread file stays for Reopen Closed Tab, until quit.
-    private var closed: Set<UUID> = []
     /// The largest context window each agent and model reported. An agent process can guess a smaller one
     /// until its first turn ends (Claude's adapter assumes 200k for a 1M model), which reads as a full context.
     /// Kept across launches, as every launch starts new agent processes.
@@ -154,12 +152,13 @@ final class ConversationHost {
         let conversation = Conversation(tabId: tab.id, agentId: agentId, cwd: tab.cwd ?? NSHomeDirectory(), sessionId: tab.agentSessionId)
         conversation.folderId = folderId
         conversation.spaceId = tab.spaceId
-        conversation.title = tab.title
+        // A name the user gave survives as the tab's custom title, which the sidebar shows first.
+        conversation.title = tab.customTitle ?? tab.title
         // The saved thread stays unread until the conversation is shown: its file's date stands in.
         conversation.lastActivity = (try? threadFile(tab.id).resourceValues(forKeys: [.contentModificationDateKey]))?
             .contentModificationDate ?? .distantPast
         conversations[tab.id] = conversation
-        closed.remove(tab.id)
+        writeMeta(conversation)
         ChromeUISchemeHandler.conversationRoots.insert(URL(fileURLWithPath: conversation.cwd).standardizedFileURL.resolvingSymlinksInPath().path)
         if let project = GitDiff.projectRoot(containing: conversation.cwd), let window = context?.windows.window(forTab: tab.id),
            let updated = window.updateRuntimeTab(id: tab.id, mutate: { $0.project = project }) {
@@ -180,28 +179,112 @@ final class ConversationHost {
         withdrawNotification(tabId)
         scheduleSummary()
         if conversation.restored { save(conversation) }
-        closed.insert(tabId)
+        writeMeta(conversation)
     }
 
-    /// Stops every agent, at quit: their sessions resume next launch. A closed conversation no tab holds any
-    /// more loses its thread file, as Reopen Closed Tab does not outlive the launch.
+    /// Stops every agent, at quit: their sessions resume next launch. A closed conversation keeps its
+    /// thread and details files, so the Agents popover's past list can reopen it in a later run.
     func stopAll() {
         for conversation in conversations.values {
             endSessionHook(conversation)
             conversation.connection?.terminate()
             stopSignIn(conversation)
             if conversation.restored { save(conversation, synchronously: true) }
-        }
-        let ended = closed.filter { context?.browserState.durableTab(for: $0) == nil }
-        guard !ended.isEmpty else { return }
-        let files = ended.map(threadFile), actions = threads.deletingLastPathComponent().appending(path: "Actions")
-        saveQueue.sync {
-            for file in files { try? FileManager.default.removeItem(at: file) }
-            for tabId in ended { AgentActionLog.remove("conversation-\(tabId.uuidString)", in: actions) }
+            writeMeta(conversation, synchronously: true)
         }
     }
 
     private func threadFile(_ tabId: UUID) -> URL { threads.appending(path: "\(tabId.uuidString).json") }
+
+    /// A conversation's details once its tab is gone: enough for the Agents popover to list and
+    /// reopen it, which its thread file and the agent's own session then restore.
+    private func metaFile(_ tabId: UUID) -> URL { threads.appending(path: "\(tabId.uuidString).meta.json") }
+
+    private func writeMeta(_ conversation: Conversation, synchronously: Bool = false) {
+        var meta: [String: Any] = [
+            "agentId": conversation.agentId,
+            "cwd": conversation.cwd,
+            "title": conversation.title,
+            "lastActivity": conversation.lastActivity.timeIntervalSince1970 * 1000
+        ]
+        if let sessionId = conversation.sessionId { meta["sessionId"] = sessionId }
+        if let spaceId = conversation.spaceId { meta["spaceId"] = spaceId.uuidString }
+        guard let data = try? JSONSerialization.data(withJSONObject: meta) else { return }
+        let file = metaFile(conversation.tabId), folder = threads, logger = Self.logger
+        let write: @Sendable () -> Void = {
+            do {
+                try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+                try data.write(to: file, options: .atomic)
+            } catch {
+                logger.error("conversation meta save failed: \(error.localizedDescription, privacy: .public)")
+            }
+        }
+        if synchronously { saveQueue.sync(execute: write) } else { saveQueue.async(execute: write) }
+    }
+
+    private func readMeta(_ tabId: UUID) -> [String: Any]? {
+        guard let data = try? Data(contentsOf: metaFile(tabId)),
+              let meta = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let agentId = meta["agentId"] as? String, !agentId.isEmpty else { return nil }
+        return meta
+    }
+
+    /// A past conversation's stored details, for the popover's reopen and rename.
+    func pastEntry(_ tabId: UUID) -> [String: Any]? { readMeta(tabId) }
+
+    /// Conversations whose tab is gone, most recently active first: the Agents popover's past list.
+    func past() -> [[String: Any]] {
+        let live = Set(conversations.keys)
+        var entries: [[String: Any]] = []
+        let files = (try? FileManager.default.contentsOfDirectory(at: threads, includingPropertiesForKeys: nil)) ?? []
+        for file in files where file.lastPathComponent.hasSuffix(".meta.json") {
+            let stem = String(file.lastPathComponent.dropLast(".meta.json".count))
+            guard let tabId = UUID(uuidString: stem), !live.contains(tabId),
+                  context?.browserState.durableTab(for: tabId)?.tab.isClosed != false,
+                  let meta = readMeta(tabId) else { continue }
+            var entry: [String: Any] = [
+                "tabId": tabId.uuidString,
+                "agentId": meta["agentId"] as? String ?? "",
+                "title": meta["title"] as? String ?? "",
+                "cwd": meta["cwd"] as? String ?? "",
+                "lastActivity": meta["lastActivity"] as? Double ?? 0
+            ]
+            if let spaceId = (meta["spaceId"] as? String).flatMap(UUID.init(uuidString:)),
+               let space = context?.spaceManager?.space(with: spaceId) {
+                entry["spaceId"] = spaceId.uuidString
+                entry["spaceName"] = space.name
+            }
+            entries.append(entry)
+        }
+        return entries.sorted { ($0["lastActivity"] as? Double ?? 0) > ($1["lastActivity"] as? Double ?? 0) }
+    }
+
+    /// The user's name for a conversation, open or past: the row, the folder and the popover follow.
+    /// An empty name is untitled, which also lets the agent title the conversation again.
+    func rename(_ tabId: UUID, title: String) {
+        let trimmed = title.trimmingCharacters(in: .whitespacesAndNewlines)
+        if let conversation = conversations[tabId] {
+            conversation.title = trimmed
+            updateTab(conversation)
+            if let window = context?.windows.window(forTab: tabId),
+               let spaceId = context?.browserState.durableTab(for: tabId)?.spaceId {
+                // The custom title is what the sidebar prefers and what a restart restores.
+                try? window.applyBrowserCommand(.renameTab(spaceId: spaceId, tabId: tabId, title: trimmed.isEmpty ? nil : trimmed))
+                if trimmed.isEmpty, let updated = window.updateRuntimeTab(id: tabId, mutate: { $0.title = "" }) {
+                    window.enqueueVisibleTabUpdate(updated)
+                }
+                if !trimmed.isEmpty { window.renameConversationFolder(conversation) }
+            }
+            writeMeta(conversation)
+            return
+        }
+        guard let meta = readMeta(tabId) else { return }
+        var named = meta
+        named["title"] = trimmed
+        guard let data = try? JSONSerialization.data(withJSONObject: named) else { return }
+        try? data.write(to: metaFile(tabId), options: .atomic)
+        scheduleSummary()
+    }
 
     /// Ids and counts only: a plugin without the transcript grant learns that a conversation moved,
     /// never what it said or where it ran.
@@ -242,6 +325,7 @@ final class ConversationHost {
         let object = ACPConnection.Payload(value: ["log": conversation.log.map(\.value), "checkpoints": conversation.checkpoints.map { $0 ?? "" }])
         let hook = ACPConnection.Payload(value: sessionHookPayload(conversation))
         let file = threadFile(conversation.tabId), folder = threads, logger = Self.logger
+        writeMeta(conversation, synchronously: synchronously)
         let write: @Sendable () -> Void = { [weak self] in
             guard let data = try? JSONSerialization.data(withJSONObject: object.value) else { return }
             do {
@@ -595,6 +679,7 @@ final class ConversationHost {
             throw ACPConnection.RPCError(code: -32603, message: "The agent did not open a session")
         }
         conversation.sessionId = sessionId
+        writeMeta(conversation)
         var state = created
         let current = Dictionary((created["configOptions"] as? [[String: Any]] ?? []).compactMap { option in
             Self.configId(of: option).map { ($0, option["currentValue"]) }
@@ -798,6 +883,7 @@ final class ConversationHost {
         conversation.connection?.terminate()
         conversation.connection = nil
         conversation.sessionId = conversation.canLoadSession ? conversation.sessionId : nil
+        writeMeta(conversation)
         Task { await runTurn(conversation, blocks: blocks) }
     }
 
@@ -949,6 +1035,7 @@ final class ConversationHost {
         }
         conversation.agentId = agentId
         conversation.sessionId = nil
+        writeMeta(conversation)
         conversation.authMethods = []
         conversation.signInOffered = false
         conversation.flowsSkillSent = false
@@ -1270,6 +1357,7 @@ final class ConversationHost {
                     conversation.title = title
                     updateTab(conversation)
                     context?.windows.window(forTab: conversation.tabId)?.renameConversationFolder(conversation)
+                    writeMeta(conversation)
                 }
             case "tool_call", "tool_call_update":
                 if Self.changesFiles(update) {
@@ -1507,12 +1595,15 @@ final class ConversationHost {
         DispatchQueue.main.async { [weak self] in
             guard let self else { return }
             self.summaryScheduled = false
-            let payload = ["conversations": self.summaries()]
+            let payload = self.changedPayload()
             for window in self.context?.windows.windows ?? [] {
                 window.bridgeRouter.send(event: "conversationsChanged", data: payload)
             }
         }
     }
+
+    /// Live conversations and the closed ones the popover can reopen, for the Agents badge.
+    func changedPayload() -> [String: Any] { ["conversations": summaries(), "past": past()] }
 
     /// Most recently active first.
     func summaries() -> [[String: Any]] {

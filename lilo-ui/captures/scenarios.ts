@@ -549,3 +549,83 @@ scenarios.push(
 	{ name: "peek-marks-rail-light", world: peekWorld(true), run: shiftHoverLink },
 	{ name: "peek-marks-rail-dark", colorScheme: "dark", world: peekWorld(true), run: shiftHoverLink },
 );
+
+// The Agents popover's Past section: closed conversations, searchable and reopenable.
+const pastWorld = (): FakeHostWorld => initialWorld();
+
+async function agentsPopoverPast(page: Page) {
+	await receive(page, [
+		{ event: "settingsLoaded", settings: { agentsEnabled: "true" } },
+		{ event: "agentCatalog", agents: [{ id: "codex-acp", name: "Codex", description: "" }], projects: [], home: "/Users/example" },
+		{
+			event: "conversationsChanged",
+			conversations: [],
+			past: [
+				{ tabId: "past-1", agentId: "codex-acp", title: "Migrate the build", cwd: "/Users/example/Code/acme", spaceId: SPACE_1, spaceName: "Work", lastActivity: Date.now() - 3_600_000 },
+				{ tabId: "past-2", agentId: "codex-acp", title: "Trim the sidebar", cwd: "/Users/example/Code/lilo", spaceId: SPACE_2, spaceName: "Play", lastActivity: Date.now() - 86_400_000 },
+				{ tabId: "past-3", agentId: "codex-acp", title: "", cwd: "/Users/example", lastActivity: Date.now() - 172_800_000 },
+			],
+		},
+	]);
+	await page.locator(".agents-button").first().click({ timeout: 5000 }).catch(() => {});
+	await page.locator(".float-popover").waitFor({ state: "visible", timeout: 5000 }).catch(() => {});
+	await page.waitForTimeout(400);
+}
+
+scenarios.push(
+	{ name: "agents-popover-past-light", world: pastWorld(), run: agentsPopoverPast },
+	{ name: "agents-popover-past-dark", world: pastWorld(), colorScheme: "dark", run: agentsPopoverPast },
+);
+
+// Space 1 with an agent conversation folder holding tab-agent, neither pinned nor bookmarked.
+function conversationWorld(): FakeHostWorld {
+	const world = initialWorld();
+	world.tabsBySpace[SPACE_1].push(
+		tab("tab-agent", SPACE_1, { title: "Fix the flaky test", url: "", kind: "agent", agentId: "codex-acp" } as never),
+	);
+	world.foldersBySpace = {
+		[SPACE_1]: [
+			{
+				id: "folder-chat",
+				spaceId: SPACE_1,
+				name: "Fix the flaky test",
+				color: "#795ceb",
+				isCollapsed: false,
+				conversationTabId: "tab-agent",
+			},
+		],
+	};
+	world.treeItemsBySpace[SPACE_1] = [
+		...world.treeItemsBySpace[SPACE_1],
+		treeItem("folder-chat", SPACE_1, 5, "unpinned", "folder"),
+		treeItem("tab-agent", SPACE_1, 6, "unpinned", "tab", "folder-chat"),
+	];
+	world.activeTabBySpace[SPACE_1] = "tab-agent";
+	return world;
+}
+
+// The conversation header's rename field open on a new name.
+async function conversationRename(page: Page) {
+	await receive(page, [
+		{ event: "settingsLoaded", settings: { agentsEnabled: "true" } },
+		{ event: "agentCatalog", agents: [{ id: "codex-acp", name: "Codex", description: "" }], projects: [], home: "/Users/example" },
+		{
+			event: "conversationsChanged",
+			conversations: [
+				{ tabId: "tab-agent", agentId: "codex-acp", title: "Fix the flaky test", state: "idle", unread: false, spaceId: SPACE_1, spaceName: "Work", running: false },
+			],
+		},
+		{ event: "conversationOpened", tabId: "tab-agent", agentId: "codex-acp", cwd: "/Users/example/Code/acme", state: "idle", checkpoints: [], updates: [] },
+	]);
+	const view = page.locator(".conversation");
+	await view.waitFor({ state: "visible", timeout: 5000 }).catch(() => {});
+	await view.getByRole("button", { name: "Rename conversation" }).click({ timeout: 5000 }).catch(() => {});
+	const input = view.locator("input.rename");
+	await input.fill("Flaky test hunt", { timeout: 5000 }).catch(() => {});
+	await page.waitForTimeout(300);
+}
+
+scenarios.push(
+	{ name: "conversation-rename-light", world: conversationWorld(), run: conversationRename },
+	{ name: "conversation-rename-dark", world: conversationWorld(), colorScheme: "dark", run: conversationRename },
+);

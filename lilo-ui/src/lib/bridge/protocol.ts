@@ -186,6 +186,18 @@ export interface BridgeConversationSummary {
 	lastActivity?: number;
 }
 
+/** A conversation whose tab is gone, kept for the Agents popover's past list and reopen. */
+export interface BridgePastConversation {
+	tabId: string;
+	agentId: string;
+	title: string;
+	cwd: string;
+	spaceId?: string;
+	spaceName?: string;
+	/** Epoch ms of the last prompt or turn's end. */
+	lastActivity?: number;
+}
+
 /** A model or a mode an agent's session offers. */
 export interface BridgeAgentChoice {
 	id: string;
@@ -970,6 +982,10 @@ export interface BridgeCommandPayloadMap {
 	searchConversationFiles: { cwd: string; query: string };
 	/** Opens an HTML or SVG block of the thread as a page beside the conversation. */
 	previewConversationArtifact: { tabId: string; code: string; language: string };
+	/** Reopens a past conversation from the Agents popover, under its Space when it still exists. */
+	openPastConversation: { tabId: string };
+	/** The user's name for a conversation, open or past. */
+	renameConversation: { tabId: string; title: string };
 	getAgentClients: EmptyPayload;
 	/** Asks for each agent's latest calls: answered with `agentActionLog`. */
 	getAgentActionLog: EmptyPayload;
@@ -1206,8 +1222,8 @@ export interface BridgeEventPayloadMap {
 	conversationSurfaceFailed: BridgeConversationSurfaceFailed;
 	/** Updates of one conversation since the last delivery, oldest first. */
 	conversationUpdate: { tabId: string; updates: BridgeConversationUpdate[] };
-	/** Every conversation of every Space, for the Agents badge and popover. */
-	conversationsChanged: { conversations: BridgeConversationSummary[] };
+	/** Every conversation of every Space, live and past, for the Agents badge and popover. */
+	conversationsChanged: { conversations: BridgeConversationSummary[]; past?: BridgePastConversation[] };
 	agentCatalog: { agents: BridgeAgentInfo[]; projects: string[]; home: string };
 	/** An agent's probe started or ended, or its record changed. */
 	agentReadiness: { agentId: string; checking: boolean; readiness?: BridgeAgentReadiness };

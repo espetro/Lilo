@@ -3066,6 +3066,14 @@
       "empty": "対応待ちの会話はありません",
       "mcp": "MCP クライアント"
     },
+    "past": {
+      "title": "過去",
+      "search": "会話を検索",
+      "noMatches": "一致する会話がありません"
+    },
+    "rename": {
+      "title": "会話名を変更"
+    },
     "status": {
       "working": "作業中",
       "waiting": "対応待ち",

@@ -3066,6 +3066,14 @@
       "empty": "Keine Unterhaltung wartet auf dich",
       "mcp": "MCP-Clients"
     },
+    "past": {
+      "title": "Vergangen",
+      "search": "Unterhaltungen suchen",
+      "noMatches": "Keine passenden Unterhaltungen"
+    },
+    "rename": {
+      "title": "Unterhaltung umbenennen"
+    },
     "status": {
       "working": "Arbeitet",
       "waiting": "Wartet auf dich",

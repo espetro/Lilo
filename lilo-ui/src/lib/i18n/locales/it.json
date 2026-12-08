@@ -3066,6 +3066,14 @@
       "empty": "Nessuna conversazione ti aspetta",
       "mcp": "Client MCP"
     },
+    "past": {
+      "title": "Precedenti",
+      "search": "Cerca conversazioni",
+      "noMatches": "Nessuna conversazione corrisponde"
+    },
+    "rename": {
+      "title": "Rinomina conversazione"
+    },
     "status": {
       "working": "Al lavoro",
       "waiting": "Ti aspetta",

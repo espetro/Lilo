@@ -3066,6 +3066,14 @@
       "empty": "No conversation needs you",
       "mcp": "MCP clients"
     },
+    "past": {
+      "title": "Past",
+      "search": "Search conversations",
+      "noMatches": "No conversations match"
+    },
+    "rename": {
+      "title": "Rename conversation"
+    },
     "status": {
       "working": "Working",
       "waiting": "Waiting for you",

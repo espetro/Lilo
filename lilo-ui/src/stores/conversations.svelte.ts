@@ -4,6 +4,7 @@ import type {
 	BridgeConversationState,
 	BridgeConversationSummary,
 	BridgeConversationUpdate,
+	BridgePastConversation,
 } from "../lib/bridge/protocol";
 import type { ContextChip } from "../components/agents/conversationModel";
 import type { OpenConversation } from "../components/agents/conversationThread";
@@ -16,6 +17,7 @@ let thread: typeof import("../components/agents/conversationThread") | null = nu
 const pending = new Map<string, BridgeConversationUpdate[]>();
 
 let _summaries = $state.raw<BridgeConversationSummary[]>([]);
+let _past = $state.raw<BridgePastConversation[]>([]);
 let _agents = $state.raw<BridgeAgentInfo[]>([]);
 let _projects = $state.raw<string[]>([]);
 let _home = $state.raw("");
@@ -37,7 +39,7 @@ function bump(): void {
 }
 
 export function initConversationsStore(): void {
-	on("conversationsChanged", (data) => { _summaries = data.conversations; });
+	on("conversationsChanged", (data) => { _summaries = data.conversations; _past = data.past ?? []; });
 	on("agentCatalog", (data) => {
 		_agents = data.agents;
 		_projects = data.projects;
@@ -96,6 +98,8 @@ export function hideConversation(tabId: string): void {
 export const getOpenConversation = (tabId: string): OpenConversation | undefined => open.get(tabId);
 export const getConversationVersion = (): number => _version;
 export const getConversationSummaries = (): BridgeConversationSummary[] => _summaries;
+/** Conversations whose tab is gone, for the Agents popover's past list. */
+export const getPastConversations = (): BridgePastConversation[] => _past;
 export const getConversationSummary = (tabId: string): BridgeConversationSummary | undefined =>
 	_summaries.find((summary) => summary.tabId === tabId);
 export const getConversationState = (tabId: string): BridgeConversationState =>
