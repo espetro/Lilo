@@ -23,9 +23,11 @@ output_path = os.path.join(root, "Lilo", "Generated", "ChromeUIAssets.swift")
 # measured on 2026.12.06.
 # Fork: the divider's narrow-range rule adds 105 bytes to the bundle and the first frame,
 # measured on 2026.12.06.
+# Fork: the agentsKeepTabs setting row and its label in every catalog add 5.1 KB to the bundle,
+# measured on 2026.12.08.
 catalog_dir = os.path.join(root, "lilo-ui", "src", "lib", "i18n", "locales")
 catalog_count = sum(name.endswith(".json") for name in os.listdir(catalog_dir))
-max_embedded_bytes = 2_102_760 + max(0, catalog_count - 6) * 280_000
+max_embedded_bytes = 2_107_876 + max(0, catalog_count - 6) * 280_000
 # The part of it loaded before the chrome's first frame, which every launch parses.
 # Includes script-aware locale resolution and registration; catalogs stay deferred.
 # Fork: upstream calibrates 587_914; develop-only UI (the dozing ring, agent split controls,

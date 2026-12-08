@@ -616,6 +616,11 @@
         "description": "Una notifica quando termina una conversazione che non stai guardando.",
         "keywords": "agente notifica avviso fatto terminato"
       },
+      "agentsKeepTabs": {
+        "title": "Mantieni le schede dell'agente dopo il riavvio",
+        "description": "Cartelle e schede dell'agente restano nello spazio Agents tra un riavvio e l'altro, come le tue schede. Disattivato, vengono ripulite all'avvio di Lilo.",
+        "keywords": "agente schede riavvio mantieni persistenti pulisci cartelle"
+      },
       "agentSystemPrompt": {
         "title": "Prompt di sistema",
         "description": "Cosa viene detto agli agenti all'inizio di ogni conversazione.",

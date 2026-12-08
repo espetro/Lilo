@@ -616,6 +616,11 @@
         "description": "Une notification quand une conversation que vous ne regardez pas est terminée.",
         "keywords": "agent notification alerte terminé fini"
       },
+      "agentsKeepTabs": {
+        "title": "Conserver les onglets d'agent après le redémarrage",
+        "description": "Les dossiers et onglets d'agent restent dans l'espace Agents d'un redémarrage à l'autre, comme vos propres onglets. Désactivé, ils sont nettoyés au lancement de Lilo.",
+        "keywords": "agent onglets redémarrage conserver persister nettoyer dossiers"
+      },
       "agentSystemPrompt": {
         "title": "Prompt système",
         "description": "Ce qu'on dit aux agents au début de chaque conversation.",

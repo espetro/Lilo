@@ -115,6 +115,7 @@ export type SettingId =
   | "agentProfile"
   | "agentConversationPlacement"
   | "agentsNotifyDone"
+  | "agentsKeepTabs"
   | "agentSystemPrompt"
   | "agentSystemPromptText"
   | "agentList"
@@ -176,6 +177,7 @@ export const SETTING_TOGGLES: Partial<Record<SettingId, { key: string; fallback:
   autoUpdateExtensions: { key: "autoUpdateExtensions", fallback: true },
   agentsEnabled: { key: "agentsEnabled", fallback: false },
   agentsNotifyDone: { key: "agentsNotifyDone", fallback: true },
+  agentsKeepTabs: { key: "agentsKeepTabs", fallback: true },
   agentControl: { key: "agentControlEnabled", fallback: false },
   agentAskBeforeActions: { key: "agentAskBeforeActions", fallback: true },
   agentActionLog: { key: "agentActionLog", fallback: true },
@@ -259,6 +261,7 @@ export const SETTINGS: SettingModel[] = [
   { id: "agentProfile", section: "agents", groupKey: "settings.groups.agentConversations", requires: "agentsEnabled" },
   { id: "agentConversationPlacement", section: "agents", groupKey: "settings.groups.agentConversations", requires: "agentsEnabled" },
   { id: "agentsNotifyDone", section: "agents", groupKey: "settings.groups.agentConversations", requires: "agentsEnabled" },
+  { id: "agentsKeepTabs", section: "agents", groupKey: "settings.groups.agentConversations", requires: "agentsEnabled" },
   { id: "agentSystemPrompt", section: "agents", groupKey: "settings.groups.agentConversations", requires: "agentsEnabled" },
   { id: "agentSystemPromptText", section: "agents", groupKey: "settings.groups.agentConversations", requires: "agentsEnabled" },
   { id: "agentList", section: "agents", groupKey: "settings.groups.agentConversations", requires: "agentsEnabled" },

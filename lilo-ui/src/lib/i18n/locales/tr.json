@@ -616,6 +616,11 @@
         "description": "Bakmadığınız bir sohbet bittiğinde bildirim.",
         "keywords": "ajan bildirim uyarı bitti tamamlandı"
       },
+      "agentsKeepTabs": {
+        "title": "Aracı sekmelerini yeniden başlatmada tut",
+        "description": "Aracı klasörleri ve sekmeleri, kendi sekmeleriniz gibi yeniden başlatmalar arasında Agents alanında kalır. Kapalıyken Lilo başlarken temizlenir.",
+        "keywords": "aracı sekmeler yeniden başlatma tut temizle klasörler"
+      },
       "agentSystemPrompt": {
         "title": "Sistem istemi",
         "description": "Her sohbetin başında ajanlara söylenenler.",

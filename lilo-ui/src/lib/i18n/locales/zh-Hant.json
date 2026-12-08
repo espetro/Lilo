@@ -616,6 +616,11 @@
         "description": "你未在檢視的對話完成時發出通知。",
         "keywords": "代理程式 通知 提醒 完成 結束"
       },
+      "agentsKeepTabs": {
+        "title": "重新啟動後保留代理分頁",
+        "description": "代理的資料夾和分頁會像您自己的分頁一樣在重新啟動後保留在「代理」空間中。關閉後會在 Lilo 啟動時清理。",
+        "keywords": "代理 分頁 重新啟動 保留 清理 資料夾"
+      },
       "agentSystemPrompt": {
         "title": "系統提示詞",
         "description": "每次對話開始時告訴代理的內容。",

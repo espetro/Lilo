@@ -616,6 +616,11 @@
         "description": "Uma notificação quando uma conversa que você não está vendo termina.",
         "keywords": "agente notificação alerta concluído finalizado"
       },
+      "agentsKeepTabs": {
+        "title": "Manter abas de agente após reiniciar",
+        "description": "Pastas e abas de agente permanecem no espaço Agents após reinícios, como suas próprias abas. Desativado, elas são limpas ao iniciar o Lilo.",
+        "keywords": "agente abas reiniciar manter limpar pastas"
+      },
       "agentSystemPrompt": {
         "title": "Prompt do sistema",
         "description": "O que os agentes ouvem no início de cada conversa.",

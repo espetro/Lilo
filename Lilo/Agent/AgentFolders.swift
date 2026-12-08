@@ -44,10 +44,10 @@ extension AgentControl {
         if context.browserState.space(id: space.id) == nil {
             context.browserState.storeSpace(id: space.id, snapshot: commander.restoredSpaceSnapshot(for: space))
         }
-        // Past agents' task folders go before the first agent of this run: each starts in a clean space.
-        // So do blank tabs outside them, which no agent opens, unless a window shows one. A folder the
-        // user made or locked stays.
-        if cleanedAgentsSpaceIds.insert(space.id).inserted {
+        // With "Keep agent tabs" off, past agents' task folders go before the first agent of this run:
+        // each starts in a clean space. So do blank tabs outside them, which no agent opens, unless a
+        // window shows one. A folder the user made or locked stays.
+        if settings.get("agentsKeepTabs") == "false", cleanedAgentsSpaceIds.insert(space.id).inserted {
             for folder in context.browserState.structuralProjection(forSpace: space.id)?.folders ?? []
             where folder.isAgentOwned && folder.lock == nil {
                 _ = try? commander.applyBrowserCommand(.deleteFolderWithTabs(spaceId: space.id, folderId: folder.id))
