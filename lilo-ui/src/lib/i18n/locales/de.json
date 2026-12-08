@@ -616,6 +616,11 @@
         "description": "Eine Mitteilung, wenn eine Unterhaltung fertig ist, die du gerade nicht ansiehst.",
         "keywords": "agent mitteilung benachrichtigung fertig abgeschlossen"
       },
+      "agentsKeepTabs": {
+        "title": "Agent-Tabs nach Neustart behalten",
+        "description": "Agent-Ordner und -Tabs bleiben im Agents-Bereich über Neustarts hinweg erhalten, wie deine eigenen Tabs. Aus entfernt sie beim Start von Lilo.",
+        "keywords": "agent tabs neustart wiederherstellen behalten löschen aufräumen ordner"
+      },
       "agentSystemPrompt": {
         "title": "Systemprompt",
         "description": "Was Agenten zu Beginn jeder Unterhaltung gesagt wird.",

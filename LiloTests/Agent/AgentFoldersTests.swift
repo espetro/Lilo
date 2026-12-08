@@ -98,7 +98,7 @@ final class AgentFoldersTests: AgentToolTestCase {
         _ = try window.applyBrowserCommand(.createFolder(spaceId: spaceId, folder: userFolder, section: .unpinned))
         let blank = Tab(spaceId: spaceId)
         _ = try window.applyBrowserCommand(.createTab(spaceId: spaceId, tab: blank, activate: false))
-        let kept = Set(context.browserState.structuralProjection(forSpace: spaceId)?.folders.map(\.id) ?? []) + [userFolder.id]
+        let kept = Set(context.browserState.structuralProjection(forSpace: spaceId)?.folders.map(\.id) ?? []).union([userFolder.id])
 
         context.isTerminating = true
         defer { context.isTerminating = false }
@@ -118,6 +118,26 @@ final class AgentFoldersTests: AgentToolTestCase {
         XCTAssertTrue(kept.isSubset(of: left), "the last run's folders are still there")
         XCTAssertEqual(left.count, kept.count + 1, "the new agent's folder joins them")
         XCTAssertTrue(isOpen(blank.id, in: spaceId), "a blank tab the space kept is no clutter to sweep")
+    }
+
+    /// With "Keep agent tabs" off, the launch sweep is back: the first agent of a run finds a clean space.
+    func testAgentsSpaceStartsCleanEachRunWhenKeepingTabsIsOff() async throws {
+        let settings = try XCTUnwrap(context.settingsStore)
+        settings.set("agentsKeepTabs", value: "false")
+        defer { settings.remove("agentsKeepTabs") }
+        _ = try await newAgentTab()
+        client.close()
+        control.setEnabled(false)
+        let relaunched = AgentControl(context: context, socketURL: socketURL)
+        relaunched.setEnabled(true)
+        defer { relaunched.setEnabled(false) }
+        let agent = try AgentTestClient(path: socketURL)
+        _ = await agent.initialize()
+
+        _ = await agent.callTool("tabs_create_mcp")
+
+        let folders = context.browserState.structuralProjection(forSpace: try XCTUnwrap(agentsSpaceId))?.folders ?? []
+        XCTAssertEqual(folders.count, 1, "the last run's folder is gone")
     }
 
     func testResetWipesTheAgentsProfileAndNeverTheUsers() async throws {

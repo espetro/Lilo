@@ -616,6 +616,11 @@
         "description": "보고 있지 않은 대화가 끝나면 알려 줍니다.",
         "keywords": "에이전트 알림 경고 완료 종료"
       },
+      "agentsKeepTabs": {
+        "title": "재시작 후 에이전트 탭 유지",
+        "description": "에이전트 폴더와 탭이 사용자 탭처럼 재시작 후에도 Agents 스페이스에 유지됩니다. 끄면 Lilo 시작 시 정리됩니다.",
+        "keywords": "에이전트 탭 재시작 유지 삭제 폴더"
+      },
       "agentSystemPrompt": {
         "title": "시스템 프롬프트",
         "description": "각 대화를 시작할 때 에이전트에게 전하는 내용입니다.",

@@ -616,6 +616,11 @@
         "description": "你未在查看的对话完成时发送通知。",
         "keywords": "智能体 通知 提醒 完成 结束"
       },
+      "agentsKeepTabs": {
+        "title": "重启后保留智能体标签页",
+        "description": "智能体的文件夹和标签页会像您自己的标签页一样在重启后保留在“智能体”空间中。关闭后会在 Lilo 启动时清理。",
+        "keywords": "智能体 标签页 重启 保留 清理 文件夹"
+      },
       "agentSystemPrompt": {
         "title": "系统提示词",
         "description": "每次对话开始时告诉代理的内容。",

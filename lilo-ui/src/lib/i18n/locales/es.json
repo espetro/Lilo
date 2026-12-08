@@ -616,6 +616,11 @@
         "description": "Una notificación cuando termina una conversación que no estás mirando.",
         "keywords": "agente notificación alerta hecho terminado"
       },
+      "agentsKeepTabs": {
+        "title": "Conservar pestañas de agente tras reiniciar",
+        "description": "Las carpetas y pestañas de agente permanecen en el espacio Agents tras reiniciar, como tus propias pestañas. Desactivado las limpia al iniciar Lilo.",
+        "keywords": "agente pestañas reinicio conservar persistir limpiar carpetas"
+      },
       "agentSystemPrompt": {
         "title": "Prompt del sistema",
         "description": "Lo que se dice a los agentes al empezar cada conversación.",

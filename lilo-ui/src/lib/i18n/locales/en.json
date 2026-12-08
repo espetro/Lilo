@@ -616,6 +616,11 @@
         "description": "A notification when a conversation you are not looking at is done.",
         "keywords": "agent notification alert done finished"
       },
+      "agentsKeepTabs": {
+        "title": "Keep agent tabs after restart",
+        "description": "Agent folders and tabs stay in the Agents space across restarts, like your own tabs. Off cleans them when Lilo starts.",
+        "keywords": "agent tabs restart relaunch persist keep clean sweep folders"
+      },
       "agentSystemPrompt": {
         "title": "System prompt",
         "description": "What agents are told at the start of each conversation.",

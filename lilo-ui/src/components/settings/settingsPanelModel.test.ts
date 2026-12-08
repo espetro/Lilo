@@ -76,14 +76,14 @@ test("settings under a switch that is off drop out of their group", () => {
   values.agentsEnabled = "true";
   const shown = sectionGroups("agents", (setting) => !setting.requires || isToggleOn(setting.requires, get));
   assert.deepEqual(shown.map((group) => group.groupKey).slice(2), ["settings.groups.agentClients", "settings.groups.agentActivity"]);
-  assert.deepEqual(shown[0].settings, ["agentsEnabled", "agentProfile", "agentConversationPlacement", "agentsNotifyDone", "agentSystemPrompt", "agentSystemPromptText", "agentList"]);
+  assert.deepEqual(shown[0].settings, ["agentsEnabled", "agentProfile", "agentConversationPlacement", "agentsNotifyDone", "agentsKeepTabs", "agentSystemPrompt", "agentSystemPromptText", "agentList"]);
 });
 
 test("the agent profile picker sits under the conversations switch, before placement", () => {
   const values: Record<string, string> = { agentsEnabled: "true" };
   const get = (key: string, fallback: string) => values[key] ?? fallback;
   const group = sectionGroups("agents", (setting) => !setting.requires || isToggleOn(setting.requires, get))[0];
-  assert.deepEqual(group.settings, ["agentsEnabled", "agentProfile", "agentConversationPlacement", "agentsNotifyDone", "agentSystemPrompt", "agentSystemPromptText", "agentList"]);
+  assert.deepEqual(group.settings, ["agentsEnabled", "agentProfile", "agentConversationPlacement", "agentsNotifyDone", "agentsKeepTabs", "agentSystemPrompt", "agentSystemPromptText", "agentList"]);
   values.agentsEnabled = "false";
   const hidden = sectionGroups("agents", (setting) => !setting.requires || isToggleOn(setting.requires, get));
   assert.ok(!hidden[0].settings.includes("agentProfile"));

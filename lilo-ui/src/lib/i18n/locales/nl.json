@@ -616,6 +616,11 @@
         "description": "Een melding als een gesprek waar je niet naar kijkt klaar is.",
         "keywords": "agent melding notificatie klaar afgerond"
       },
+      "agentsKeepTabs": {
+        "title": "Agenttabbladen na herstart behouden",
+        "description": "Agentmappen en -tabbladen blijven net als je eigen tabbladen in de Agents-ruimte staan na een herstart. Uit ruimt ze op bij het starten van Lilo.",
+        "keywords": "agent tabbladen herstart behouden opschonen mappen"
+      },
       "agentSystemPrompt": {
         "title": "Systeemprompt",
         "description": "Wat agenten aan het begin van elk gesprek te horen krijgen.",
