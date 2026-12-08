@@ -1041,8 +1041,13 @@ final class AgentFoldersTests: AgentToolTestCase {
         let server = try await TinyHTTPServer(index: "<!doctype html><p>site</p>")
         let number = try await newAgentTab()
         let id = try tabId(of: number)
-        _ = await client.callTool("navigate", ["tabId": number, "url": "127.0.0.1:\(server.port)/"])
-        let navigated = await pollUntil { self.context.browserState.durableTab(for: id)?.tab.url?.host() == "127.0.0.1" }
+        let reply = await client.callTool("navigate", ["tabId": number, "url": "127.0.0.1:\(server.port)/"])
+        XCTAssertFalse(reply.isError, reply.text)
+        // The page commits in the engine first; the sidebar's row then reads the state's copy of the URL,
+        // which a hidden space's parked engine reaches on its own time.
+        let committed = await pollUntil(timeout: 30) { (try? self.engine(forTab: number).currentURL?.host()) == "127.0.0.1" }
+        XCTAssertTrue(committed)
+        let navigated = await pollUntil(timeout: 15) { self.context.browserState.durableTab(for: id)?.tab.url?.host() == "127.0.0.1" }
         XCTAssertTrue(navigated)
         let spaceId = try XCTUnwrap(agentsSpaceId)
 
