@@ -25,11 +25,13 @@ output_path = os.path.join(root, "Lilo", "Generated", "ChromeUIAssets.swift")
 # measured on 2026.12.06.
 # Fork: the agentsKeepTabs setting row and its label in every catalog add 5.1 KB to the bundle,
 # measured on 2026.12.08.
+# Fork: the plugins' sidecar failure rows and their catalog strings in every locale add 5.7 KB
+# to the bundle, measured on 2026.12.13.
 # Fork: the Agents popover's past-conversations list, its search and the conversation rename
 # affordances add 7.7 KB to the bundle and 48 bytes to the first frame, measured on 2026.12.08.
 catalog_dir = os.path.join(root, "lilo-ui", "src", "lib", "i18n", "locales")
 catalog_count = sum(name.endswith(".json") for name in os.listdir(catalog_dir))
-max_embedded_bytes = 2_115_576 + max(0, catalog_count - 6) * 280_000
+max_embedded_bytes = 2_121_276 + max(0, catalog_count - 6) * 280_000
 # The part of it loaded before the chrome's first frame, which every launch parses.
 # Includes script-aware locale resolution and registration; catalogs stay deferred.
 # Fork: upstream calibrates 587_914; develop-only UI (the dozing ring, agent split controls,
