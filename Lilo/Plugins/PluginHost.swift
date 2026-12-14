@@ -94,7 +94,12 @@ final class PluginHost {
             }
         }
         await armScheduledPlugins()
-        if result.changed { onChanged?() }
+        if result.changed {
+            onChanged?()
+            // Panels come from the same scan: a plugin added, removed or rejected changes what
+            // panels exist even before anyone enables it.
+            onPanelsChanged?()
+        }
         return result
     }
 
@@ -216,6 +221,10 @@ final class PluginHost {
         var ids = store.enabledPluginIDs
         if enabled { ids.insert(id) } else { ids.remove(id) }
         store.enabledPluginIDs = ids
+        // Panel rows exist only for enabled plugins, so every toggle changes them. The chrome's
+        // panels store asks once at startup and never re-asks; without this fire an enabled panel
+        // stays invisible until the next launch.
+        onPanelsChanged?()
         if !enabled {
             if let record = record(id: id), let manifest = record.manifest {
                 skillLinks.unlinkSkills(of: manifest, pluginFolder: record.folder)
@@ -474,6 +483,9 @@ final class PluginHost {
         if let slot, Self.panelSlots.contains(slot) { state["slot"] = slot }
         states[key] = state
         store.pluginPanelStates = states
+        // The state is user-owned rather than window-owned: every window's chrome reflects the
+        // same placement, not just the one the click happened in.
+        onPanelsChanged?()
         if open == true { noteUsed(pluginID) }
         guard let open else { return }
         Task {

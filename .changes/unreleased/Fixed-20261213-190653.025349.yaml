@@ -1,0 +1,3 @@
+kind: Fixed
+body: 'Enabling a plugin with a notch panel shows the panel in the same session: the toggle, placement and scan changes now republish the panels to every window, where before the row only appeared after a relaunch'
+time: 2026-12-13T19:06:53.025349-06:00

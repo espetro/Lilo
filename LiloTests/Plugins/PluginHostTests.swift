@@ -366,6 +366,44 @@ final class PluginHostTests: XCTestCase {
         XCTAssertEqual(store.pluginPanelStates["app.lilo.test.stub/tasks"]?["slot"], "sidebar-left")
     }
 
+    func testEnableDisableAndPanelStateFireOnPanelsChangedSoEveryWindowRepublishes() async throws {
+        try writePanelStub()
+        let (host, _, _) = try makeHost()
+        await host.refresh()
+        var fires = 0
+        host.onPanelsChanged = { fires += 1 }
+
+        // Enabling is what makes the row exist: the chrome learns it only through this callback,
+        // since its store asks once at startup and never re-asks.
+        host.setEnabled(true, for: "app.lilo.test.stub")
+        XCTAssertEqual(fires, 1)
+
+        // Open and slot state is user-owned and shared by every window, not just the one that set it.
+        host.setPanelState(open: true, slot: nil, pluginID: "app.lilo.test.stub", panelID: "tasks")
+        XCTAssertEqual(fires, 2)
+        host.setPanelState(open: nil, slot: "sidebar-left", pluginID: "app.lilo.test.stub", panelID: "tasks")
+        XCTAssertEqual(fires, 3)
+
+        host.setEnabled(false, for: "app.lilo.test.stub")
+        XCTAssertEqual(fires, 4)
+    }
+
+    func testARescanThatChangesPluginsFiresOnPanelsChanged() async throws {
+        let (host, _, _) = try makeHost()
+        await host.refresh()
+        var fires = 0
+        host.onPanelsChanged = { fires += 1 }
+
+        // An unchanged scan republishes nothing: the chrome already has the rows.
+        await host.refresh()
+        XCTAssertEqual(fires, 0)
+
+        // A plugin appearing or vanishing changes what panels exist even with nothing enabled.
+        try writePanelStub()
+        await host.refresh()
+        XCTAssertEqual(fires, 1)
+    }
+
     func testTabAdapterMapsATabToIDURLAndTitle() {
         let tab = Tab(id: UUID(), url: URL(string: "https://example.com/a"), title: "Example")
         XCTAssertEqual(
