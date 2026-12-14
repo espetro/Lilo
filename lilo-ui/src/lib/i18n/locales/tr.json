@@ -1318,6 +1318,13 @@
     "running": "Çalışıyor",
     "required": "Zorunlu",
     "rejectedTitle": "Bu eklenti çalıştırılamıyor",
+    "lastError": "Son hata",
+    "errorKind": {
+      "spawnFailed": "Eklenti işlemi başlatılamadı",
+      "transportLost": "Eklenti işlemi beklenmedik şekilde sonlandı",
+      "deadlineExceeded": "Eklenti yanıt vermeyi bıraktı ve durduruldu",
+      "protocolMismatch": "Eklenti, Lilo'nun anlamadığı bir protokol sürümü kullanıyor"
+    },
     "permissions": "İzinler",
     "noPermissions": "Bu eklenti izin istemiyor.",
     "notGranted": "İzin verilmedi",

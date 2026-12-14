@@ -1318,6 +1318,13 @@
     "running": "실행 중",
     "required": "필수",
     "rejectedTitle": "이 플러그인을 실행할 수 없음",
+    "lastError": "마지막 오류",
+    "errorKind": {
+      "spawnFailed": "플러그인 프로세스를 시작하지 못했습니다",
+      "transportLost": "플러그인 프로세스가 예기치 않게 종료되었습니다",
+      "deadlineExceeded": "플러그인이 응답하지 않아 중지되었습니다",
+      "protocolMismatch": "플러그인이 Lilo가 이해할 수 없는 프로토콜 버전을 사용합니다"
+    },
     "permissions": "권한",
     "noPermissions": "이 플러그인은 권한을 요청하지 않습니다.",
     "notGranted": "허용되지 않음",

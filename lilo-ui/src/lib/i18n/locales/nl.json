@@ -1318,6 +1318,13 @@
     "running": "Actief",
     "required": "Verplicht",
     "rejectedTitle": "Deze plugin kan niet draaien",
+    "lastError": "Laatste fout",
+    "errorKind": {
+      "spawnFailed": "Het pluginproces kon niet worden gestart",
+      "transportLost": "Het pluginproces is onverwacht beëindigd",
+      "deadlineExceeded": "De plugin reageerde niet meer en is gestopt",
+      "protocolMismatch": "De plugin gebruikt een protocolversie die Lilo niet begrijpt"
+    },
     "permissions": "Rechten",
     "noPermissions": "Deze plugin vraagt geen rechten.",
     "notGranted": "Niet toegestaan",

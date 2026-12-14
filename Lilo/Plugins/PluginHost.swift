@@ -310,6 +310,7 @@ final class PluginHost {
             }
         }
         let running = await sessions[record.id]?.isRunning ?? false
+        let failure = await sessions[record.id]?.lastFailure
         let enabled = isEnabled(record)
         var skillConflicts: [String] = []
         if enabled, let manifest {
@@ -338,6 +339,10 @@ final class PluginHost {
         ]
         if let icon = record.iconDataURL { row["icon"] = icon }
         if let reason = record.rejectionReason { row["rejectionReason"] = reason }
+        if let failure {
+            row["lastErrorKind"] = failure.kind.rawValue
+            if !failure.detail.isEmpty { row["lastErrorDetail"] = failure.detail }
+        }
         return row
     }
 

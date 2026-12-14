@@ -1318,6 +1318,13 @@
     "running": "Działa",
     "required": "Wymagane",
     "rejectedTitle": "Tej wtyczki nie można uruchomić",
+    "lastError": "Ostatni błąd",
+    "errorKind": {
+      "spawnFailed": "Nie udało się uruchomić procesu wtyczki",
+      "transportLost": "Proces wtyczki nieoczekiwanie się zakończył",
+      "deadlineExceeded": "Wtyczka przestała odpowiadać i została zatrzymana",
+      "protocolMismatch": "Wtyczka używa wersji protokołu, której Lilo nie rozumie"
+    },
     "permissions": "Uprawnienia",
     "noPermissions": "Ta wtyczka nie prosi o uprawnienia.",
     "notGranted": "Niedozwolone",

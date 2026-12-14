@@ -1553,6 +1553,9 @@ export interface BridgePluginRow {
 	entryKind: "script" | "binary";
 	/** Set when the manifest failed validation: the plugin is listed, never started. */
 	rejectionReason?: string;
+	/** The sidecar health failure most recently observed this run: a stable kind, and the stderr tail when captured. */
+	lastErrorKind?: "spawnFailed" | "transportLost" | "deadlineExceeded" | "protocolMismatch";
+	lastErrorDetail?: string;
 	capabilities: string[];
 	grantedCapabilities: string[];
 	settings: BridgePluginSettingSpec[];

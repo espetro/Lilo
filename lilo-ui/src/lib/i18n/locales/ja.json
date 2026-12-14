@@ -1318,6 +1318,13 @@
     "running": "実行中",
     "required": "必須",
     "rejectedTitle": "このプラグインは実行できません",
+    "lastError": "最後のエラー",
+    "errorKind": {
+      "spawnFailed": "プラグインプロセスの開始に失敗しました",
+      "transportLost": "プラグインプロセスが予期せず終了しました",
+      "deadlineExceeded": "プラグインが応答しなくなったため終了しました",
+      "protocolMismatch": "プラグインは、Lilo が理解できないプロトコル バージョンを使用しています"
+    },
     "permissions": "権限",
     "noPermissions": "このプラグインは権限を必要としません。",
     "notGranted": "許可されていません",

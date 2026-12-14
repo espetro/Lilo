@@ -1318,6 +1318,13 @@
     "running": "En ejecución",
     "required": "Obligatorio",
     "rejectedTitle": "No se puede ejecutar este plugin",
+    "lastError": "Último error",
+    "errorKind": {
+      "spawnFailed": "No se pudo iniciar el proceso del plugin",
+      "transportLost": "El proceso del plugin finalizó inesperadamente",
+      "deadlineExceeded": "El plugin dejó de responder y se detuvo",
+      "protocolMismatch": "El plugin usa una versión de protocolo que Lilo no entiende"
+    },
     "permissions": "Permisos",
     "noPermissions": "Este plugin no pide permisos.",
     "notGranted": "No permitido",

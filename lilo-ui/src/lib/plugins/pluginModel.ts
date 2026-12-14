@@ -84,6 +84,10 @@ export function coercePluginRow(raw: Partial<PluginRow> | null | undefined): Plu
 		entry: text(raw?.entry),
 		entryKind: raw?.entryKind === "script" ? "script" : "binary",
 		...(rejectionReason ? { rejectionReason } : {}),
+		...(raw?.lastErrorKind && ["spawnFailed", "transportLost", "deadlineExceeded", "protocolMismatch"].includes(raw.lastErrorKind)
+			? { lastErrorKind: raw.lastErrorKind }
+			: {}),
+		...(text(raw?.lastErrorDetail) ? { lastErrorDetail: text(raw?.lastErrorDetail) } : {}),
 		capabilities: textList(raw?.capabilities),
 		grantedCapabilities: textList(raw?.grantedCapabilities),
 		settings: (Array.isArray(raw?.settings) ? raw.settings : []).map(coerceSpec).filter((spec) => spec !== null),

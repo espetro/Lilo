@@ -1318,6 +1318,13 @@
     "running": "執行中",
     "required": "必填",
     "rejectedTitle": "無法執行此外掛程式",
+    "lastError": "最後一個錯誤",
+    "errorKind": {
+      "spawnFailed": "插件進程無法啟動",
+      "transportLost": "插件進程意外退出",
+      "deadlineExceeded": "該插件變得無響應並被終止",
+      "protocolMismatch": "該插件使用 Lilo 不理解的協定版本"
+    },
     "permissions": "權限",
     "noPermissions": "此外掛程式不需要任何權限。",
     "notGranted": "未允許",

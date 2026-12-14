@@ -1318,6 +1318,13 @@
     "running": "运行中",
     "required": "必填",
     "rejectedTitle": "无法运行此插件",
+    "lastError": "最后一个错误",
+    "errorKind": {
+      "spawnFailed": "插件进程无法启动",
+      "transportLost": "插件进程意外退出",
+      "deadlineExceeded": "该插件变得无响应并被终止",
+      "protocolMismatch": "该插件使用 Lilo 不理解的协议版本"
+    },
     "permissions": "权限",
     "noPermissions": "此插件不需要任何权限。",
     "notGranted": "未允许",

@@ -54,6 +54,12 @@
         <span class="rejection-reason">{plugin.rejectionReason}</span>
       </div>
     {/if}
+    {#if plugin.lastErrorKind}
+      <div class="rejection" role="alert">
+        <span class="rejection-title">{t("plugins.lastError")}: {t(`plugins.errorKind.${plugin.lastErrorKind}`)}</span>
+        {#if plugin.lastErrorDetail}<span class="rejection-reason">{plugin.lastErrorDetail}</span>{/if}
+      </div>
+    {/if}
   </UiInsetList>
 
   {#if !rejected}

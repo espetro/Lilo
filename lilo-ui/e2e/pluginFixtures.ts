@@ -30,7 +30,7 @@ export function pluginFixtures(): BridgePluginRow[] {
 			firstFrameBytes: 410,
 			lastUsedAt: 1_764_700_000,
 		},
-		// Enabled but idle: the sidecar exited and starts again on demand.
+		// Enabled but idle: the sidecar wedged on its last call, was killed, and starts again on demand.
 		{
 			id: "com.example.connectors",
 			title: "Connectors",
@@ -41,6 +41,8 @@ export function pluginFixtures(): BridgePluginRow[] {
 			approved: true,
 			entry: "bin/connectors.js",
 			entryKind: "script",
+			lastErrorKind: "deadlineExceeded",
+			lastErrorDetail: "Error: connect ETIMEDOUT 192.0.2.10:443",
 			capabilities: ["tabs:open"],
 			grantedCapabilities: ["tabs:open"],
 			settings: [],

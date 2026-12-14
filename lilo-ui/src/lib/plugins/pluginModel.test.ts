@@ -59,6 +59,15 @@ test("a rejected manifest is never enabled, whatever the host says", () => {
 	assert.equal(pluginStatus(rejected), "rejected");
 });
 
+test("sidecar failure state is coerced, unknown kinds dropped", () => {
+	const failed = row({ lastErrorKind: "deadlineExceeded", lastErrorDetail: "fatal: wedged" });
+	assert.equal(failed.lastErrorKind, "deadlineExceeded");
+	assert.equal(failed.lastErrorDetail, "fatal: wedged");
+	assert.equal(row({ lastErrorKind: "melted" as never }).lastErrorKind, undefined);
+	assert.equal(row().lastErrorKind, undefined);
+	assert.equal(row().lastErrorDetail, undefined);
+});
+
 test("status follows enabled and running", () => {
 	assert.equal(pluginStatus(row()), "disabled");
 	assert.equal(pluginStatus(row({ enabled: true })), "enabled");
