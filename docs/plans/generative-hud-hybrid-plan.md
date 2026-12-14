@@ -58,6 +58,8 @@ The shipped plugins must work before they become the testbed for everything else
 
 Exit criteria: Tasks visible and usable end to end; the enable-to-panel-to-action loop covered by an automated test; a broken sidecar produces a visible error in Settings.
 
+Status 2026-12-14: done. The root cause was chrome-side staleness, not enablement: the panels store asked once at startup while the host published only on sidecar pushes, so enabling a plugin never produced its icon in the session (`30b91213`). Tasks verified live end to end in an isolated Debug profile, including the agent-tool round trip. Panels republish on every host mutation; capture scenarios cover the collapsed and open panel in both schemes; sidecar failures surface in Settings with kind and stderr tail (`171e3691` and its row commit); the kit builds and tests green on Linux (63 portable tests, the 27 JXA end-to-end tests macOS-gated) with a `swift:6.4` container job in CI.
+
 ## Phase 2: UI representation, adopt json-render
 
 Replace the hand-rolled six-node catalog with the json-render dependency, keeping the security posture.
