@@ -15,6 +15,8 @@ final class PluginValidatorTests: XCTestCase {
         try? FileManager.default.removeItem(at: root)
     }
 
+    // The handshake validation runs the real connectors sidecar, which is JXA: macOS only.
+    #if os(macOS)
     func testValidateHandshakesAPluginWithoutTouchingItsSupportState() async throws {
         // #filePath: <repo>/Packages/LiloPluginKit/Tests/PluginCoreTests/<this file>
         let repo = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
@@ -29,6 +31,7 @@ final class PluginValidatorTests: XCTestCase {
         XCTAssertEqual(report.warnings, [])
         XCTAssertFalse(FileManager.default.fileExists(atPath: folder.appendingPathComponent("support").path))
     }
+    #endif
 
     func testValidateReportsAHandshakeManifestMismatchAsAWarning() async throws {
         let folder = root.appendingPathComponent("stub", isDirectory: true)

@@ -41,13 +41,22 @@ public enum JSONValue: Codable, Equatable, Sendable {
         }
     }
 
+    /// Boolean NSNumbers carry CFBoolean's type id on Darwin, which an NSNumber(1) cannot fake;
+    /// corelibs-foundation has no type ids, but JSONSerialization marks booleans as char-typed there.
+    private static func isBoolean(_ number: NSNumber) -> Bool {
+        #if os(macOS)
+        return CFGetTypeID(number) == CFBooleanGetTypeID()
+        #else
+        return strcmp(number.objCType, "c") == 0
+        #endif
+    }
+
     /// The Foundation object graph (`NSDictionary`/`NSNumber`/...) `JSONSerialization` exchanges.
-    /// Booleans decode from `NSNumber` through CFBoolean's type id, which an NSNumber(1) cannot fake.
     public init(any value: Any?) {
         switch value {
         case let string as String:
             self = .string(string)
-        case let number as NSNumber where CFGetTypeID(number) == CFBooleanGetTypeID():
+        case let number as NSNumber where Self.isBoolean(number):
             self = .bool(number.boolValue)
         case let number as NSNumber:
             self = .number(number.doubleValue)

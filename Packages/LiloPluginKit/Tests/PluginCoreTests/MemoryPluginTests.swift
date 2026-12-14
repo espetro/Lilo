@@ -1,6 +1,9 @@
 import XCTest
 @testable import PluginCore
 
+// The bundled sidecars are JXA: their end-to-end contract tests run on macOS only.
+#if os(macOS)
+
 /// The bundled Memory plugin, run for real over stdio: explicit writes stay readable Markdown,
 /// retrieval goes through L0 sidecars, and a committed journal becomes one stable session digest.
 final class MemoryPluginTests: XCTestCase {
@@ -142,3 +145,5 @@ final class MemoryPluginTests: XCTestCase {
         XCTAssertEqual(found.objectValue?["memories"], .array([]))
     }
 }
+
+#endif

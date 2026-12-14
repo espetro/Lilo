@@ -2,6 +2,9 @@ import XCTest
 @testable import PluginCore
 import TestingSupport
 
+// The bundled sidecars are JXA: their end-to-end contract tests run on macOS only.
+#if os(macOS)
+
 /// The bundled Automations sidecar, run for real over stdio against a scripted host: a
 /// `schedule.fire` notification must come back as the host calls its steps make.
 final class AutomationsPluginTests: XCTestCase {
@@ -174,3 +177,5 @@ actor ScriptedHost {
         }
     }
 }
+
+#endif

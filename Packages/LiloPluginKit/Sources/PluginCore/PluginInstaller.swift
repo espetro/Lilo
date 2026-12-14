@@ -1,5 +1,12 @@
+#if canImport(CryptoKit)
 import CryptoKit
+#else
+import Crypto
+#endif
 import Foundation
+#if canImport(FoundationNetworking)
+import FoundationNetworking
+#endif
 
 /// Installs plugin folders into the user plugins root. Unpacked folders are linked in place so a
 /// developer's edits are what Reload picks up; git and tarball installs are copies. Everything

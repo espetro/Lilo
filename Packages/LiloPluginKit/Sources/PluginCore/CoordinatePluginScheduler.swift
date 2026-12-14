@@ -1,3 +1,4 @@
+#if os(macOS)
 import Foundation
 
 /// Finds the `coordinate` binary without running it: the daemon-side scheduler is optional, and
@@ -152,3 +153,5 @@ public final class CoordinatePluginScheduler: PluginScheduler, @unchecked Sendab
         return String(data: data, encoding: .utf8)?.trimmingCharacters(in: .whitespacesAndNewlines)
     }
 }
+
+#endif

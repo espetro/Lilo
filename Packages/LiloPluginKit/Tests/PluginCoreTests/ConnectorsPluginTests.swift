@@ -1,6 +1,9 @@
 import XCTest
 @testable import PluginCore
 
+// The bundled sidecars are JXA: their end-to-end contract tests run on macOS only.
+#if os(macOS)
+
 /// The bundled connectors plugin, run for real over stdio: `detect` reads a fake home and
 /// `configure` produces the same payloads the app's install path writes.
 final class ConnectorsPluginTests: XCTestCase {
@@ -143,3 +146,5 @@ final class ConnectorsPluginTests: XCTestCase {
         }
     }
 }
+
+#endif

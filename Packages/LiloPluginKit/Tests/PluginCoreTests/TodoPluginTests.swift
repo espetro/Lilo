@@ -1,6 +1,9 @@
 import XCTest
 @testable import PluginCore
 
+// The bundled sidecars are JXA: their end-to-end contract tests run on macOS only.
+#if os(macOS)
+
 /// The bundled Tasks plugin, run for real over stdio against a scripted host: its CRUD tools
 /// persist through storage:kv and every mutation pushes the notch badge and declarative view.
 final class TodoPluginTests: XCTestCase {
@@ -145,3 +148,5 @@ actor TodoScriptedHost {
         }
     }
 }
+
+#endif

@@ -54,7 +54,9 @@ final class PluginRegistryTests: XCTestCase {
         let result = await registry().rescan()
         let record = try XCTUnwrap(result.records.first)
         XCTAssertEqual(record.id, "app.lilo.test.stub")
-        XCTAssertEqual(record.folder.standardizedFileURL, external.standardizedFileURL)
+        // Directory URLs differ in their trailing slash across platforms; the path equality is the point.
+        let trim: (URL) -> String = { $0.standardizedFileURL.path.trimmingCharacters(in: CharacterSet(charactersIn: "/")) }
+        XCTAssertEqual(trim(record.folder), trim(external))
     }
 
     func testUserPluginShadowsBundledWithSameID() async throws {

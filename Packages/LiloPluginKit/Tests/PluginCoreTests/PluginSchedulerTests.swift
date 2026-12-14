@@ -37,6 +37,9 @@ final class PluginSchedulerTests: XCTestCase {
             .split(separator: "\n").map { $0.split(separator: "\u{1f}", omittingEmptySubsequences: false).map(String.init) }
     }
 
+    // The coordinate adapter is macOS-only (its fire watch is a kqueue vnode source); the
+    // in-process fallback below runs everywhere.
+    #if os(macOS)
     private func makeScheduler() -> CoordinatePluginScheduler {
         CoordinatePluginScheduler(executable: stub, spool: spool)
     }
@@ -127,6 +130,8 @@ final class PluginSchedulerTests: XCTestCase {
         try FileManager.default.createDirectory(at: fired, withIntermediateDirectories: true)
         FileManager.default.createFile(atPath: fired.appendingPathComponent(name).path, contents: nil)
     }
+
+    #endif
 
     // MARK: - In-process fallback
 

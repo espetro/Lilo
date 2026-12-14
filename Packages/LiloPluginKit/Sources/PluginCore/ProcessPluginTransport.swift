@@ -1,3 +1,8 @@
+#if os(macOS)
+import Darwin
+#else
+import Glibc
+#endif
 import Foundation
 
 /// A `PluginTransport` over the sidecar's stdio: `Process` plus pipes, one JSON message per
@@ -75,7 +80,11 @@ public final class ProcessPluginTransport: PluginTransport, @unchecked Sendable 
             process.terminate()
             let pid = process.processIdentifier
             DispatchQueue.global().asyncAfter(deadline: .now() + 0.5) {
+#if os(macOS)
                 if Darwin.kill(pid, 0) == 0 { Darwin.kill(pid, SIGKILL) }
+#else
+                if Glibc.kill(pid, 0) == 0 { Glibc.kill(pid, SIGKILL) }
+#endif
             }
         }
         try? input.fileHandleForWriting.close()
