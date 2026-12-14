@@ -65,8 +65,26 @@ public actor PluginSession {
         self.onExit = onExit
     }
 
+    /// A sidecar health failure the Settings surface can show: a stable kind plus the stderr
+    /// tail the transport captured at the time. Call-level `rpc` errors are the plugin's own
+    /// answers and never land here; nor does an idle exit, which is the sidecar's design.
+    public struct Failure: Equatable, Sendable {
+        public enum Kind: String, Sendable {
+            case spawnFailed, transportLost, deadlineExceeded, protocolMismatch
+        }
+        public let kind: Kind
+        public let detail: String
+
+        public init(kind: Kind, detail: String) {
+            self.kind = kind
+            self.detail = detail
+        }
+    }
+
     /// The `ready` payload of the current sidecar, nil once it stops.
     public private(set) var ready: PluginReady?
+    /// The most recent start or wedge, cleared by the next successful handshake.
+    public private(set) var lastFailure: Failure?
 
     private let spawn: @Sendable () async throws -> any PluginTransport
     private let clock: any PluginClock
@@ -121,12 +139,17 @@ public actor PluginSession {
             do {
                 transport = try await spawn()
             } catch {
-                throw PluginSessionError.spawnFailed("\(error)")
+                let failure = PluginSessionError.spawnFailed("\(error)")
+                recordFailure(failure)
+                throw failure
             }
             attach(transport)
             do {
                 return try await handshake(on: transport)
             } catch {
+                // `deadlineHit` may already have recorded the wedged handshake's stderr;
+                // the tail is unchanged by the kill, so recording again is harmless.
+                recordFailure(error, errorText: transport.errorText)
                 drop(transport)
                 throw error
             }
@@ -135,6 +158,7 @@ public actor PluginSession {
         defer { starting = nil }
         let ready = try await task.value
         self.ready = ready
+        lastFailure = nil
         return ready
     }
 
@@ -260,6 +284,7 @@ public actor PluginSession {
     /// A call missed its deadline: the sidecar is wedged — kill it and fail every call on it.
     private func deadlineHit(_ id: Int) {
         guard pending.keys.contains(id), let transport else { return }
+        recordFailure(PluginSessionError.deadlineExceeded, errorText: transport.errorText)
         self.transport = nil
         ready = nil
         reader?.cancel()
@@ -269,9 +294,28 @@ public actor PluginSession {
         onExit?()
     }
 
-    /// The transport's stream finished: the sidecar exited (idle or crash).
+    private func recordFailure(_ error: Error, errorText: String? = nil) {
+        let kind: Failure.Kind
+        var detail = errorText ?? ""
+        switch error as? PluginSessionError {
+        case .spawnFailed(let message):
+            kind = .spawnFailed
+            if detail.isEmpty { detail = message }
+        case .transportLost: kind = .transportLost
+        case .deadlineExceeded: kind = .deadlineExceeded
+        case .protocolMismatch: kind = .protocolMismatch
+        case .rpc, nil: return
+        }
+        lastFailure = Failure(kind: kind, detail: detail)
+    }
+
+    /// The transport's stream finished: the sidecar exited (idle or crash). An exit with
+    /// calls still in flight is a crash — the sidecar dropped work it had accepted.
     private func transportEnded(_ transport: any PluginTransport) {
         guard self.transport === transport else { return }
+        if !pending.isEmpty {
+            recordFailure(PluginSessionError.transportLost, errorText: transport.errorText)
+        }
         self.transport = nil
         ready = nil
         reader = nil

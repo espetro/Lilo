@@ -11,4 +11,11 @@ public protocol PluginTransport: AnyObject, Sendable {
     /// Terminates the sidecar: SIGTERM, then SIGKILL if it lingers.
     func kill()
     var isRunning: Bool { get }
+    /// The last kilobytes the sidecar wrote to stderr, where the transport captures them;
+    /// in-process transports have no stderr and default to empty.
+    var errorText: String { get }
+}
+
+public extension PluginTransport {
+    var errorText: String { "" }
 }

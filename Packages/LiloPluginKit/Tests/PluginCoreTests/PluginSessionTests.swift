@@ -188,6 +188,102 @@ final class PluginSessionTests: XCTestCase {
         ])
         await waitUntil { seen.count == 1 }
     }
+
+    func testDeadlineMissRecordsFailureKindAndStderr() async throws {
+        let clock = ManualClock()
+        let (session, transports) = session(clock: clock, spawns: SpawnCounter())
+        try await session.start()
+
+        transports[0].errorText = "fatal: index out of range"
+        let hanging = Task { try await session.request("hang") }
+        await waitUntil { clock.armedCount == 1 }
+        clock.advance(by: PluginSession.defaultDeadline)
+        await XCTAssertThrowsErrorAsync(try await hanging.value) {
+            XCTAssertEqual($0 as? PluginSessionError, .deadlineExceeded)
+        }
+
+        let failure = await session.lastFailure
+        XCTAssertEqual(failure?.kind, .deadlineExceeded)
+        XCTAssertEqual(failure?.detail, "fatal: index out of range")
+    }
+
+    func testSuccessfulRestartClearsLastFailure() async throws {
+        let clock = ManualClock()
+        let (session, transports) = session(clock: clock, spawns: SpawnCounter())
+        try await session.start()
+
+        let hanging = Task { try await session.request("hang") }
+        await waitUntil { clock.armedCount == 1 }
+        clock.advance(by: PluginSession.defaultDeadline)
+        await XCTAssertThrowsErrorAsync(try await hanging.value) {
+            XCTAssertEqual($0 as? PluginSessionError, .deadlineExceeded)
+        }
+        let recorded = await session.lastFailure
+        XCTAssertEqual(recorded?.kind, .deadlineExceeded)
+
+        let result = try await session.request("ping")
+        XCTAssertEqual(result, .object(["pong": .bool(true)]))
+        let cleared = await session.lastFailure
+        XCTAssertNil(cleared)
+    }
+
+    func testCrashWithCallInFlightRecordsTransportLost() async throws {
+        let clock = ManualClock()
+        // The default responder answers `initialize` and `ping`; "hang" gets no reply.
+        let (session, transports) = session(clock: clock, spawns: SpawnCounter())
+        try await session.start()
+
+        let hanging = Task { try await session.request("hang") }
+        await waitUntil { clock.armedCount == 1 }
+        transports[0].errorText = "segmentation fault"
+        transports[0].exit()
+        await XCTAssertThrowsErrorAsync(try await hanging.value) {
+            XCTAssertEqual($0 as? PluginSessionError, .transportLost)
+        }
+
+        let failure = await session.lastFailure
+        XCTAssertEqual(failure?.kind, .transportLost)
+        XCTAssertEqual(failure?.detail, "segmentation fault")
+    }
+
+    func testIdleExitRecordsNoFailure() async throws {
+        let (session, transports) = session(clock: ManualClock(), spawns: SpawnCounter())
+        try await session.start()
+        transports[0].exit()
+        await XCTAssertNotRunning(session)
+        let failure = await session.lastFailure
+        XCTAssertNil(failure)
+    }
+
+    func testSpawnFailureRecordsTheMessage() async {
+        let crashing = PluginSession(spawn: {
+            throw POSIXError(.ENOEXEC)
+        }, clock: ManualClock())
+        await XCTAssertThrowsErrorAsync(try await crashing.start()) { error in
+            guard case .spawnFailed = error as? PluginSessionError else {
+                return XCTFail("expected spawnFailed, got \(error)")
+            }
+        }
+        let failure = await crashing.lastFailure
+        XCTAssertEqual(failure?.kind, .spawnFailed)
+        XCTAssertFalse(failure?.detail.isEmpty ?? true)
+    }
+
+    func testHandshakeProtocolMismatchRecordsTheKind() async {
+        let (session, _) = session(clock: ManualClock(), spawns: SpawnCounter()) { transport, data in
+            guard let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+                  object["method"] as? String == "initialize", let id = object["id"] else { return }
+            transport.emit([
+                "jsonrpc": .string("2.0"), "id": JSONValue(any: id),
+                "result": .object(["protocolVersion": .number(2), "tools": .array([])])
+            ])
+        }
+        await XCTAssertThrowsErrorAsync(try await session.start()) {
+            XCTAssertEqual($0 as? PluginSessionError, .protocolMismatch)
+        }
+        let failure = await session.lastFailure
+        XCTAssertEqual(failure?.kind, .protocolMismatch)
+    }
 }
 
 

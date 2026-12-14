@@ -9,6 +9,8 @@ public final class StubPluginTransport: PluginTransport, @unchecked Sendable {
     public let lines: AsyncThrowingStream<Data, Error>
     public private(set) var sent: [Data] = []
     public private(set) var killed = false
+    /// What the sidecar wrote to stderr, where a process transport captures it; the stub's is scripted.
+    public var errorText: String = ""
     public var onSend: (@Sendable (StubPluginTransport, Data) -> Void)?
 
     private let continuation: AsyncThrowingStream<Data, Error>.Continuation
