@@ -60,6 +60,19 @@ jobs:
       # scope-test, tier-test and lockf-test finish the linux-checks set CI did not cover; hooks-test runs in commits.yml.
       - run: make release-status release-test release-media-test perf-summary-test check-summary-test metrics-test ci-metrics-test retried-tests-test swiftlint lockf-test scope-test tier-test site-check site-test site-deploy-check docs-check docs-test docs-deploy-check
 
+  plugin-kit-linux:
+    name: PluginKit contract tests (Linux)
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
+    runs-on: ubuntu-latest
+    # The official toolchain image: the package is Foundation-only so its tests run headless,
+    # with the sh stub sidecar as the portable contract double (the JXA plugins are macOS tests).
+    container: swift:6.4
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: swift test --package-path Packages/LiloPluginKit
+
   ui:
     name: UI (lint, test, build)
     needs: changes
@@ -330,7 +343,7 @@ jobs:
   # never changes again.
   gate:
     name: Gate
-    needs: [changes, release-tooling, ui, e2e, bridge, app, release-build]
+    needs: [changes, release-tooling, ui, e2e, bridge, app, release-build, plugin-kit-linux]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
