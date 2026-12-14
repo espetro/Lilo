@@ -2,7 +2,7 @@ import { expect, type Page } from "@playwright/test";
 
 import type { FakeHostWorld } from "../e2e/fakeHost";
 import type { BridgeLittleState } from "../src/lib/bridge";
-import { initialWorld, installFakeHost, pluginFixtures, pressAndLift, SPACE_1, SPACE_2, splitWorld, tab, treeItem } from "./support";
+import { initialWorld, installFakeHost, pluginFixtures, pluginPanelFixtures, pressAndLift, SPACE_1, SPACE_2, splitWorld, tab, treeItem } from "./support";
 
 export interface CaptureScenario {
 	name: string;
@@ -519,6 +519,29 @@ scenarios.push(
 	{ name: "plugins-grants-dark", colorScheme: "dark", world: pluginsWorld(), run: (page) => pluginEnable(page, false) },
 	{ name: "plugins-enable-light", world: pluginsWorld(), run: (page) => pluginEnable(page, true) },
 	{ name: "plugins-enable-dark", colorScheme: "dark", world: pluginsWorld(), run: (page) => pluginEnable(page, true) },
+);
+
+// A notch panel in the footer slot: collapsed to its badged icon, then expanded into its card.
+// Waits are guarded so the same scenarios still record at a merge base without the panels host.
+const pluginPanelsWorld = (): FakeHostWorld => ({ ...initialWorld(), pluginPanels: pluginPanelFixtures() });
+
+async function pluginPanelCollapsed(page: Page) {
+	await page.getByRole("button", { name: "Toggle Tasks panel" }).waitFor({ state: "visible", timeout: 3000 }).catch(() => {});
+	await page.waitForTimeout(400);
+}
+
+async function pluginPanelOpen(page: Page) {
+	await pluginPanelCollapsed(page);
+	await page.getByRole("button", { name: "Toggle Tasks panel" }).click({ timeout: 3000 }).catch(() => {});
+	await page.getByRole("dialog", { name: "Tasks" }).waitFor({ state: "visible", timeout: 3000 }).catch(() => {});
+	await page.waitForTimeout(400);
+}
+
+scenarios.push(
+	{ name: "plugin-panel-collapsed-light", world: pluginPanelsWorld(), run: pluginPanelCollapsed },
+	{ name: "plugin-panel-collapsed-dark", colorScheme: "dark", world: pluginPanelsWorld(), run: pluginPanelCollapsed },
+	{ name: "plugin-panel-open-light", world: pluginPanelsWorld(), run: pluginPanelOpen },
+	{ name: "plugin-panel-open-dark", colorScheme: "dark", world: pluginPanelsWorld(), run: pluginPanelOpen },
 );
 
 // A favorite and a tab each with a Peek open, and Shift held over a link.

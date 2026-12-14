@@ -2,8 +2,9 @@ import { fileURLToPath } from "node:url";
 
 import { defineConfig, devices } from "@playwright/test";
 
-// Its own port, beside the e2e server's 5174, so both can run at once.
-const port = 5199;
+// Its own port, beside the e2e server's 5174, so both can run at once. CAPTURE_PORT moves it
+// when another project's dev server squats on the default.
+const port = Number(process.env.CAPTURE_PORT ?? 5199);
 
 export default defineConfig({
 	testDir: ".",
