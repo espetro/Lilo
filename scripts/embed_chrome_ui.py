@@ -29,16 +29,21 @@ output_path = os.path.join(root, "Lilo", "Generated", "ChromeUIAssets.swift")
 # to the bundle, measured on 2026.12.13.
 # Fork: the Agents popover's past-conversations list, its search and the conversation rename
 # affordances add 7.7 KB to the bundle and 48 bytes to the first frame, measured on 2026.12.08.
+# Fork: rendering plugin panels through @json-render/svelte instead of the hand-rolled recursive
+# renderer adds 149.1 KB to the bundle, measured on 2026.12.13.
 catalog_dir = os.path.join(root, "lilo-ui", "src", "lib", "i18n", "locales")
 catalog_count = sum(name.endswith(".json") for name in os.listdir(catalog_dir))
-max_embedded_bytes = 2_121_276 + max(0, catalog_count - 6) * 280_000
+max_embedded_bytes = 2_270_326 + max(0, catalog_count - 6) * 280_000
 # The part of it loaded before the chrome's first frame, which every launch parses.
 # Includes script-aware locale resolution and registration; catalogs stay deferred.
 # Fork: upstream calibrates 587_914; develop-only UI (the dozing ring, agent split controls,
 # the beta release row, the conversation placement surfaces, the agent profile picker) adds about
 # 9.2 KB to the first frame until the work lands upstream; 128 bytes are bundle-layout slack so a
 # lazy chunk's hash churn cannot fail an unchanged first frame.
-max_first_frame_bytes = 604_270 + max(0, catalog_count - 6) * 128
+# Fork: removing the hand-rolled plugin catalog renderer repacked the shared chunks and grew the
+# first frame 336 bytes (none of it is json-render code, which loads deferred), measured on
+# 2026.12.13.
+max_first_frame_bytes = 604_750 + max(0, catalog_count - 6) * 128
 
 mime_types = {
     ".html": "text/html",

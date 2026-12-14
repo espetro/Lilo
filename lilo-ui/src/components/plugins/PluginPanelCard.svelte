@@ -2,10 +2,12 @@
   import { reportInteractiveZone } from "../../lib/actions/interactiveZone";
   import { t } from "../../lib/i18n/state.svelte";
   import { PANEL_SLOTS, type PluginPanelRow } from "../../lib/plugins/panelModel";
+  import { translateLegacyView } from "../../lib/plugins/jr/translate";
+  import { registry } from "../../lib/plugins/jr/registry";
   import { pluginPanelAction, setPluginPanelOpen, setPluginPanelSlot } from "../../stores/pluginPanels.svelte";
   import type { BridgePluginPanelSlot } from "../../lib/bridge/protocol";
+  import { JsonUIProvider, Renderer } from "@json-render/svelte";
   import Icon from "../ui/Icon.svelte";
-  import PluginCatalogNode from "./PluginCatalogNode.svelte";
 
   interface Props {
     panel: PluginPanelRow;
@@ -13,16 +15,21 @@
   }
 
   let { panel, slot }: Props = $props();
-  let inputValues = $state<Record<string, Record<string, string>>>({});
-  const values = $derived(inputValues[panel.id] ?? {});
+  const inputValues: Record<string, string> = {};
+  const translated = $derived(translateLegacyView(panel.view));
 
-  function input(name: string, value: string): void {
-    inputValues = { ...inputValues, [panel.id]: { ...values, [name]: value } };
+  function stateChange(changes: Array<{ path: string; value: unknown }>): void {
+    for (const change of changes) {
+      const match = /^\/inputs\/(.+)$/.exec(change.path);
+      if (match && typeof change.value === "string") inputValues[match[1]] = change.value;
+    }
   }
 
-  function action(name: string): void {
-    pluginPanelAction(panel, name, values);
-  }
+  const handlers = {
+    panelAction: (params: Record<string, unknown> | undefined) => {
+      if (typeof params?.action === "string") pluginPanelAction(panel, params.action, { ...inputValues });
+    },
+  };
 
   function chooseSlot(event: Event): void {
     setPluginPanelSlot(panel, (event.currentTarget as HTMLSelectElement).value as BridgePluginPanelSlot);
@@ -42,7 +49,11 @@
     </button>
   </div>
   <div class="panel-body">
-    <PluginCatalogNode node={panel.view} {values} onaction={action} oninput={input} />
+    {#if translated}
+      <JsonUIProvider initialState={translated.initialState} {handlers} onStateChange={stateChange}>
+        <Renderer spec={translated.spec} {registry} />
+      </JsonUIProvider>
+    {/if}
   </div>
 </div>
 

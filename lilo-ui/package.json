@@ -31,5 +31,10 @@
     "typescript": "5.9.3",
     "typescript-eslint": "8.72.1",
     "vite": "8.3.5"
+  },
+  "dependencies": {
+    "@json-render/core": "0.23.2",
+    "@json-render/svelte": "0.23.2",
+    "zod": "4.6.7"
   }
 }
