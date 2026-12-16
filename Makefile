@@ -310,7 +310,8 @@ $(XCODEGEN):
 # Sharp and the rest build without their dependencies' install scripts.
 $(UI_DEPS) $(SITE_DEPS) $(DOCS_DEPS): pnpm-lock.yaml pnpm-workspace.yaml package.json
 $(UI_DEPS): $(UI_DIR)/package.json
-$(SITE_DEPS): site/package.json
+# The website imports ../lilo-ui/src without declaring lilo-ui in its package.json.
+$(SITE_DEPS): site/package.json $(UI_DEPS)
 $(DOCS_DEPS): docs-site/package.json
 $(UI_DEPS) $(SITE_DEPS) $(DOCS_DEPS):
 	@pnpm install --frozen-lockfile --ignore-scripts --filter './$(patsubst %/node_modules/.installed,%,$@)...'
