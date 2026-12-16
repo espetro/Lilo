@@ -110,26 +110,28 @@ test("a required setting says so until it is filled", async ({ page }) => {
 	await expect(account.locator(".ui-list-row-description")).toHaveCount(0);
 });
 
-test("a permission is revoked on its own, and enabling again asks for that one only", async ({ page }) => {
+test("a permission is revoked on its own and allowed again without touching the others", async ({ page }) => {
 	await openPlugins(page);
 	await row(page, "Automations").locator(".row-main").click();
 
 	const tabsRow = page.locator(".ui-list-row").filter({ hasText: "Read your tabs" });
-	await tabsRow.getByRole("checkbox").uncheck();
+	await tabsRow.locator(".ui-toggle").click();
 	expect(await commands(page, "revokePluginCapability")).toEqual([
 		{ id: "com.example.automations", capability: "tabs:read", granted: false },
 	]);
-	await expect(page.locator(".ui-list-row").filter({ hasText: "Read your tabs" })).toContainText("Not allowed");
-	await expect(page.getByRole("checkbox", { name: "Allow Run on a schedule for Automations" })).toBeChecked();
+	await expect(tabsRow).toContainText("Not allowed");
+	await expect(tabsRow.getByRole("checkbox")).not.toBeChecked();
+	await expect(page.getByRole("checkbox", { name: "Revoke Run on a schedule from Automations" })).toBeChecked();
 
 	// The switch is two-way: the user can allow the capability again without re-enabling.
-	await tabsRow.getByRole("checkbox").check();
+	await tabsRow.locator(".ui-toggle").click();
 	expect(await commands(page, "revokePluginCapability")).toContainEqual({
 		id: "com.example.automations",
 		capability: "tabs:read",
 		granted: true,
 	});
-	await expect(page.locator(".ui-list-row").filter({ hasText: "Read your tabs" })).not.toContainText("Not allowed");
+	await expect(tabsRow).not.toContainText("Not allowed");
+	await expect(tabsRow.getByRole("checkbox")).toBeChecked();
 });
 
 test("a revoked permission can be granted back through its switch alone", async ({ page }) => {
@@ -137,10 +139,10 @@ test("a revoked permission can be granted back through its switch alone", async 
 	await row(page, "Automations").locator(".row-main").click();
 	const tabsRow = page.locator(".ui-list-row").filter({ hasText: "Read your tabs" });
 
-	await tabsRow.getByRole("checkbox").uncheck();
-	await expect(page.locator(".ui-list-row").filter({ hasText: "Read your tabs" })).toContainText("Not allowed");
-	await tabsRow.getByRole("checkbox").check();
-	await expect(page.locator(".ui-list-row").filter({ hasText: "Read your tabs" })).not.toContainText("Not allowed");
+	await tabsRow.locator(".ui-toggle").click();
+	await expect(tabsRow).toContainText("Not allowed");
+	await tabsRow.locator(".ui-toggle").click();
+	await expect(tabsRow).not.toContainText("Not allowed");
 });
 
 test("the detail shows measured context cost and when the plugin last ran a tool", async ({ page }) => {
