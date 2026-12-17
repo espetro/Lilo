@@ -1590,7 +1590,6 @@ export interface BridgePluginPanelElement {
 	props: Record<string, unknown>;
 	children?: string[];
 	visible?: VisibilityCondition;
-	repeat?: { statePath: string | { $item: string }; key?: string };
 	on?: Record<string, BridgePluginPanelActionBinding>;
 }
 

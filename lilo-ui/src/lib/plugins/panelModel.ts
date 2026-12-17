@@ -1,4 +1,3 @@
-import { getByPath, resolveRepeatItemStatePath, resolveRepeatStatePath, validateSpec } from "@json-render/core";
 import type { BridgePluginPanelElement, BridgePluginPanelRow, BridgePluginPanelSlot, BridgePluginPanelSpec } from "../bridge/protocol";
 
 export type PluginPanelRow = BridgePluginPanelRow;
@@ -46,13 +45,15 @@ function validElement(element: BridgePluginPanelElement): boolean {
 			return Object.keys(props).length === 1 && nonEmpty(props.title) && noChildren
 				&& validEvents(element.on, ["press"], "press");
 		case "input": {
+			// The binding path is a raw JSON Pointer, and upstream refuses to write a path with a
+			// __proto__ segment, so neither can be part of an input name.
 			if (!keysWithin(props, ["name", "placeholder", "value"]) || !nonEmpty(props.name)
-				|| props.name.includes("/") || props.name.includes("~") || !noChildren
+				|| props.name.includes("/") || props.name.includes("~") || props.name === "__proto__" || !noChildren
 				|| (props.placeholder !== undefined && typeof props.placeholder !== "string")
 				|| !validEvents(element.on, ["commit"])) return false;
-			if (props.value === undefined || typeof props.value === "string") return true;
-			return isObject(props.value) && Object.keys(props.value).length === 1
-				&& props.value.$bindState === `/inputs/${props.name}`;
+			// The value must bind to /inputs/<name>: a literal or a missing value never reaches inputValues.
+			if (!isObject(props.value) || Object.keys(props.value).length !== 1) return false;
+			return props.value.$bindState === `/inputs/${props.name}`;
 		}
 		default:
 			return false;
@@ -68,41 +69,30 @@ export function coercePanelSpec(raw: unknown): PluginPanelSpec | null {
 
 	const elements: Record<string, BridgePluginPanelElement> = {};
 	for (const [key, element] of Object.entries(raw.elements)) {
-		if (!isObject(element) || !keysWithin(element, ["type", "props", "children", "visible", "on", "repeat"])
+		// The allowed keys are the whole element contract. Lilo's panel catalog has no repeat:
+		// it multiplies rendered nodes by a state array length the node cap cannot bound.
+		if (!isObject(element) || !keysWithin(element, ["type", "props", "children", "visible", "on"])
 			|| !COMPONENT_TYPES.has(element.type as string) || (element.props !== undefined && !isObject(element.props))
-			|| (element.children !== undefined && (!Array.isArray(element.children) || !element.children.every((key) => typeof key === "string")))
-			|| (element.repeat !== undefined && (!isObject(element.repeat) || !keysWithin(element.repeat, ["statePath", "key"])))) return null;
+			|| (element.children !== undefined && (!Array.isArray(element.children) || !element.children.every((key) => typeof key === "string")))) return null;
 		elements[key] = { ...(element as unknown as BridgePluginPanelElement), props: element.props ?? {} };
 	}
 
 	const spec: PluginPanelSpec = { root: raw.root, elements, ...(raw.state !== undefined ? { state: raw.state } : {}) };
-	if (!validateSpec(spec, { checkOrphans: true }).valid) return null;
 
+	// PluginCore validates the spec; this walk keeps untrusted plugin data out of the renderer.
 	let budget = MAX_NODES;
 	const reachable = new Set<string>();
-	const walk = (key: string, repeatBasePath: string | null, ancestors: ReadonlySet<string>, depth: number, copies: number): boolean => {
-		if (depth > MAX_DEPTH || copies <= 0 || budget < copies || ancestors.has(key)) return false;
+	const walk = (key: string, ancestors: ReadonlySet<string>, depth: number): boolean => {
+		if (depth > MAX_DEPTH || budget <= 0 || ancestors.has(key)) return false;
 		const element = spec.elements[key];
 		if (!element || !validElement(element)) return false;
-		budget -= copies;
+		budget -= 1;
 		reachable.add(key);
-		let childCopies = copies;
-		let childBase = repeatBasePath;
-		if (element.repeat) {
-			const path = resolveRepeatStatePath(element.repeat.statePath, repeatBasePath);
-			if (!path) return false;
-			childBase = resolveRepeatItemStatePath(path, 0);
-			if (spec.state) {
-				const items = getByPath(spec.state, path);
-				if (!Array.isArray(items)) return false;
-				childCopies = copies * Math.max(1, items.length);
-			}
-		}
 		const nextAncestors = new Set(ancestors).add(key);
-		return (element.children ?? []).every((child) => walk(child, childBase, nextAncestors, depth + 1, childCopies));
+		return (element.children ?? []).every((child) => walk(child, nextAncestors, depth + 1));
 	};
 
-	if (!walk(spec.root, null, new Set(), 1, 1)) return null;
+	if (!walk(spec.root, new Set(), 1)) return null;
 	return reachable.size === Object.keys(spec.elements).length ? spec : null;
 }
 

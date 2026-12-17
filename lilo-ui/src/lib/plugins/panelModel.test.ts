@@ -59,6 +59,15 @@ test("coercePanelSpec enforces the panel prop and event contract", () => {
 		elements: { root: { type: "input", props: { name: "task", value: { $bindState: "/other/task" } } } },
 	}), null);
 
+	assert.equal(coercePanelSpec({
+		root: "root",
+		elements: { root: { type: "input", props: { name: "task", value: "literal" } } },
+	}), null);
+	assert.equal(coercePanelSpec({
+		root: "root",
+		elements: { root: { type: "input", props: { name: "task", placeholder: "Add" } } },
+	}), null);
+
 	const watched = tasksSpec();
 	assert.equal(coercePanelSpec({
 		...watched,
@@ -84,7 +93,43 @@ test("coercePanelSpec rejects cycles, orphans and missing children", () => {
 	assert.equal(coercePanelSpec({ root: "root", elements: { root: { type: "column", children: ["missing"] } } }), null);
 });
 
-test("deep nesting, wide trees and large repeat expansions stop before the chrome", () => {
+test("coercePanelSpec rejects an input named __proto__", () => {
+	// Upstream refuses to write a state path with a __proto__ segment, so such an input would
+	// type locally and never reach inputValues.
+	assert.equal(coercePanelSpec({
+		root: "root",
+		elements: { root: { type: "input", props: { name: "__proto__", value: { $bindState: "/inputs/__proto__" } } } },
+	}), null);
+});
+
+test("coercePanelSpec rejects repeat (including the nested bypass)", () => {
+	assert.equal(coercePanelSpec({
+		root: "root",
+		elements: {
+			root: { type: "column", children: ["row"] },
+			row: { type: "row", repeat: { statePath: "/items" }, children: ["label"] },
+			label: leaf(),
+		},
+		state: { items: [1, 2, 3] },
+	}), null);
+
+	// The nested shape is the bypass a repeat accounting walk would miss: the first outer item
+	// holds an empty array and the later ones hold a hundred each.
+	const inner = Array.from({ length: 100 }, () => 1);
+	const groups = [{ items: [] }, ...Array.from({ length: 9 }, () => ({ items: inner }))];
+	assert.equal(coercePanelSpec({
+		root: "root",
+		elements: {
+			root: { type: "column", children: ["outer"] },
+			outer: { type: "row", repeat: { statePath: "/groups" }, children: ["inner"] },
+			inner: { type: "row", repeat: { statePath: { $item: "items" } }, children: ["label"] },
+			label: leaf(),
+		},
+		state: { groups },
+	}), null);
+});
+
+test("deep nesting, wide trees stop before the chrome", () => {
 	const chain: Record<string, unknown> = {};
 	for (let level = 1; level <= 12; level += 1) {
 		chain[`n${level}`] = level === 12 ? leaf() : { type: "column", children: [`n${level + 1}`] };
@@ -101,17 +146,15 @@ test("deep nesting, wide trees and large repeat expansions stop before the chrom
 	wide.t199 = leaf();
 	wide.root = { type: "column", children: Array.from({ length: 200 }, (_, index) => `t${index}`) };
 	assert.equal(coercePanelSpec({ root: "root", elements: wide }), null);
+});
 
-	const repeated = {
-		root: "root",
-		elements: {
-			root: { type: "column", children: ["row"] },
-			row: { type: "row", repeat: { statePath: "/items" }, children: ["label"] },
-			label: leaf(),
-		},
-		state: { items: Array.from({ length: 199 }, () => 1) },
-	};
-	assert.equal(coercePanelSpec(repeated), null);
+test("shared element references exceeding node cap are rejected", () => {
+	// The same leaf under two columns is 302 visits, over the node budget of 200.
+	const wide: Record<string, unknown> = {};
+	for (let index = 0; index < 150; index += 1) wide[`t${index}`] = leaf();
+	wide.root2 = { type: "column", children: Array.from({ length: 150 }, (_, index) => `t${index}`) };
+	wide.root = { type: "column", children: ["root2", ...Array.from({ length: 150 }, (_, index) => `t${index}`)] };
+	assert.equal(coercePanelSpec({ root: "root", elements: wide }), null);
 });
 
 test("a panel row keeps a valid slot and badge and drops rows without a flat spec", () => {
