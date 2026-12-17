@@ -77,6 +77,14 @@ final class PluginCatalogTests: XCTestCase {
         invalid(["root": "root", "elements": ["root": ["type": "input", "props": ["name": "task", "value": ["$bindState": "/other/task"]]]]])
         invalid(["root": "root", "elements": ["root": ["type": "input", "props": ["name": "task", "value": 3]]]])
         invalid(["root": "root", "elements": ["root": ["type": "input", "props": ["name": "task", "placeholder": 3]]]])
+        invalid(["root": "root", "elements": ["root": ["type": "input", "props": ["name": "task", "value": "literal"]]]])
+        invalid(["root": "root", "elements": ["root": ["type": "input", "props": ["name": "task", "placeholder": "Add"]]]])
+    }
+
+    func testRejectsAnInputNamedProto() {
+        // Upstream refuses to write a state path with a __proto__ segment, so such an input
+        // would type locally and never reach inputValues.
+        invalid(["root": "root", "elements": ["root": ["type": "input", "props": ["name": "__proto__", "value": ["$bindState": "/inputs/__proto__"]]]]])
     }
 
     func testRejectsWatchAndSlots() {
@@ -94,6 +102,33 @@ final class PluginCatalogTests: XCTestCase {
                 "root": ["type": "column", "slots": ["header": ["title"]]],
                 "title": leaf()
             ]
+        ])
+    }
+
+    func testRejectsRepeat() {
+        invalid([
+            "root": "root",
+            "elements": [
+                "root": ["type": "column", "children": ["row"]],
+                "row": ["type": "row", "repeat": ["statePath": "/items"], "children": ["label"]],
+                "label": leaf()
+            ],
+            "state": ["items": [1, 2, 3]]
+        ])
+
+        // The nested shape is the bypass a repeat accounting walk would miss: the first outer
+        // item holds an empty array and the later ones hold a hundred each.
+        let inner = Array(repeating: 1, count: 100)
+        let groups = [["items": []]] + Array(repeating: ["items": inner], count: 9)
+        invalid([
+            "root": "root",
+            "elements": [
+                "root": ["type": "column", "children": ["outer"]],
+                "outer": ["type": "row", "repeat": ["statePath": "/groups"], "children": ["inner"]],
+                "inner": ["type": "row", "repeat": ["statePath": ["$item": "items"]], "children": ["label"]],
+                "label": leaf()
+            ],
+            "state": ["groups": groups]
         ])
     }
 
@@ -128,19 +163,12 @@ final class PluginCatalogTests: XCTestCase {
         invalid(["root": "root", "elements": wide])
     }
 
-    func testRepeatExpansionStaysWithinTheNodeCap() {
-        let spec: [String: Any] = [
-            "root": "root",
-            "elements": [
-                "root": ["type": "column", "children": ["row"]],
-                "row": ["type": "row", "repeat": ["statePath": "/items"], "children": ["label"]],
-                "label": leaf()
-            ],
-            "state": ["items": (0..<198).map { _ in 1 }]
-        ]
-        valid(spec)
-        var overflow = spec
-        overflow["state"] = ["items": (0..<199).map { _ in 1 }]
-        invalid(overflow)
+    func testSharedElementReferencesExceedingNodeCapAreRejected() {
+        // The same leaf under two columns is 302 visits, over the upstream maxVisits limit of 200.
+        var wide: [String: Any] = [:]
+        for index in 0..<150 { wide["t\(index)"] = leaf() }
+        wide["root2"] = ["type": "column", "children": (0..<150).map { "t\($0)" }]
+        wide["root"] = ["type": "column", "children": ["root2"] + (0..<150).map { "t\($0)" }]
+        invalid(["root": "root", "elements": wide])
     }
 }

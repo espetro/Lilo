@@ -64,9 +64,9 @@ public enum PluginCatalog {
     }
 
     private static func isValidElement(_ element: UIElement, raw: [String: JSONRenderCore.JSONValue]) -> Bool {
-        guard Set(raw.keys).isSubset(of: ["type", "props", "children", "visible", "on", "repeat"]),
-              raw["repeat"].map({ $0.objectValue.map { Set($0.keys).isSubset(of: ["statePath", "key"]) } ?? false }) ?? true
-        else { return false }
+        // The allowed keys are the whole element contract. Lilo's panel catalog has no repeat:
+        // it multiplies rendered nodes by a state array length the node cap cannot bound.
+        guard Set(raw.keys).isSubset(of: ["type", "props", "children", "visible", "on"]) else { return false }
         let props = element.props
         let noChildren = element.children?.isEmpty ?? true
         func nonEmpty(_ key: String) -> Bool {
@@ -89,22 +89,17 @@ public enum PluginCatalog {
         case "input":
             guard Set(props.keys).isSubset(of: ["name", "placeholder", "value"]),
                   case .string(let name)? = props["name"], !name.isEmpty,
-                  !name.contains("/"), !name.contains("~"),
+                  // The binding path is a raw JSON Pointer, and upstream refuses to write a path
+                  // with a __proto__ segment, so neither can be part of an input name.
+                  !name.contains("/"), !name.contains("~"), name != "__proto__",
                   optionalString("placeholder"), noChildren,
                   isValidEvents(element.on, allowed: ["commit"], required: nil)
             else { return false }
-            if let value = props["value"] {
-                switch value {
-                case .string:
-                    break
-                case .object(let binding):
-                    guard Set(binding.keys) == ["$bindState"],
-                          binding["$bindState"]?.stringValue == "/inputs/\(name)"
-                    else { return false }
-                default:
-                    return false
-                }
-            }
+            // The value must bind to /inputs/<name>: a literal or a missing value never reaches inputValues.
+            guard case .object(let binding)? = props["value"],
+                  Set(binding.keys) == ["$bindState"],
+                  binding["$bindState"]?.stringValue == "/inputs/\(name)"
+            else { return false }
             return true
         default:
             return false
@@ -125,35 +120,24 @@ public enum PluginCatalog {
         }
     }
 
-    /// Walks the render tree, rejecting cycles and charging every repeated copy against the node cap.
+    /// Walks the tree from the root, rejecting cycles and charging every visit against the node cap.
     private static func hasValidTree(_ spec: Spec) -> Bool {
         var budget = maximumNodes
         var reachable = Set<String>()
 
-        func walk(_ key: String, repeatBasePath: String?, ancestors: Set<String>, depth: Int, copies: Int) -> Bool {
-            guard depth <= maximumDepth, copies > 0, budget >= copies,
+        func walk(_ key: String, ancestors: Set<String>, depth: Int) -> Bool {
+            guard depth <= maximumDepth, budget > 0,
                   !ancestors.contains(key), let element = spec.elements[key] else { return false }
-            budget -= copies
+            budget -= 1
             reachable.insert(key)
-            var childCopies = copies
-            var childBase = repeatBasePath
-            if let repeatSpec = element.repeat {
-                guard let path = resolveRepeatStatePath(repeatSpec.statePath, repeatBasePath: repeatBasePath)
-                else { return false }
-                childBase = resolveRepeatItemStatePath(path, index: 0)
-                if let state = spec.state {
-                    guard case .array(let items)? = getByPath(state, path) else { return false }
-                    childCopies = copies * max(1, items.count)
-                }
-            }
             let nextAncestors = ancestors.union([key])
             for child in element.children ?? [] {
-                guard walk(child, repeatBasePath: childBase, ancestors: nextAncestors, depth: depth + 1, copies: childCopies) else { return false }
+                guard walk(child, ancestors: nextAncestors, depth: depth + 1) else { return false }
             }
             return true
         }
 
-        guard walk(spec.root, repeatBasePath: nil, ancestors: [], depth: 1, copies: 1) else { return false }
+        guard walk(spec.root, ancestors: [], depth: 1) else { return false }
         return reachable.count == spec.elements.count
     }
 
