@@ -87,6 +87,20 @@ final class PluginCatalogTests: XCTestCase {
         invalid(["root": "root", "elements": ["root": ["type": "input", "props": ["name": "__proto__", "value": ["$bindState": "/inputs/__proto__"]]]]])
     }
 
+    func testRejectsAProtoElementKey() {
+        // The chrome copies elements into a plain object, where the key __proto__ would mutate the
+        // prototype instead of adding an element, so it is never a valid element key.
+        invalid(["root": "root", "elements": ["root": leaf(), "__proto__": leaf()]])
+        invalid([
+            "root": "root",
+            "elements": [
+                "root": ["type": "column", "children": ["__proto__"]],
+                "__proto__": leaf()
+            ]
+        ])
+        valid(["root": "root", "elements": ["root": leaf()]])
+    }
+
     func testRejectsWatchAndSlots() {
         var spec = tasksSpec()
         var elements = spec["elements"] as! [String: Any]

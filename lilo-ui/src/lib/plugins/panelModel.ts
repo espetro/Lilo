@@ -69,6 +69,9 @@ export function coercePanelSpec(raw: unknown): PluginPanelSpec | null {
 
 	const elements: Record<string, BridgePluginPanelElement> = {};
 	for (const [key, element] of Object.entries(raw.elements)) {
+		// The key __proto__ is never valid: copying it into a plain object would mutate the
+		// prototype instead of adding an element.
+		if (key === "__proto__") return null;
 		// The allowed keys are the whole element contract. Lilo's panel catalog has no repeat:
 		// it multiplies rendered nodes by a state array length the node cap cannot bound.
 		if (!isObject(element) || !keysWithin(element, ["type", "props", "children", "visible", "on"])

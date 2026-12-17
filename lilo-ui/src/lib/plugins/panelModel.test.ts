@@ -102,6 +102,22 @@ test("coercePanelSpec rejects an input named __proto__", () => {
 	}), null);
 });
 
+test("coercePanelSpec rejects a __proto__ element key", () => {
+	// The chrome copies elements into a plain object, where the key __proto__ would mutate the
+	// prototype instead of adding an element, so it is never a valid element key.
+	assert.equal(coercePanelSpec({
+		root: "root",
+		elements: { root: leaf(), ["__proto__"]: leaf() },
+	}), null);
+
+	assert.equal(coercePanelSpec({
+		root: "root",
+		elements: { root: { type: "column", children: ["__proto__"] }, ["__proto__"]: leaf() },
+	}), null);
+
+	assert.ok(coercePanelSpec({ root: "root", elements: { root: leaf() } }));
+});
+
 test("coercePanelSpec rejects repeat (including the nested bypass)", () => {
 	assert.equal(coercePanelSpec({
 		root: "root",

@@ -43,6 +43,9 @@ public enum PluginCatalog {
 
         let renderJSON = renderValue(value)
         guard case .object(let rawElements)? = renderJSON["elements"],
+              // The chrome copies elements into a plain object, where the key __proto__ would
+              // mutate the prototype instead of adding an element, so it is never a valid key.
+              !rawElements.keys.contains("__proto__"),
               rawElements.count <= maximumNodes,
               rawElements.values.allSatisfy({ $0.objectValue != nil })
         else { return false }
