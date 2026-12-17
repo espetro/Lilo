@@ -2,7 +2,6 @@
   import { reportInteractiveZone } from "../../lib/actions/interactiveZone";
   import { t } from "../../lib/i18n/state.svelte";
   import { PANEL_SLOTS, type PluginPanelRow } from "../../lib/plugins/panelModel";
-  import { translateLegacyView } from "../../lib/plugins/jr/translate";
   import { registry } from "../../lib/plugins/jr/registry";
   import { pluginPanelAction, setPluginPanelOpen, setPluginPanelSlot } from "../../stores/pluginPanels.svelte";
   import type { BridgePluginPanelSlot } from "../../lib/bridge/protocol";
@@ -16,7 +15,25 @@
 
   let { panel, slot }: Props = $props();
   const inputValues: Record<string, string> = {};
-  const translated = $derived(translateLegacyView(panel.view));
+  let seededInputs: Record<string, string> = {};
+
+  // Sync deliberate seed changes without clobbering live typing when an update repeats the same seed.
+  $effect(() => {
+    const rawInputs = panel.view.state?.inputs;
+    const nextSeed: Record<string, string> = {};
+    if (rawInputs && typeof rawInputs === "object") {
+      for (const [name, value] of Object.entries(rawInputs)) {
+        if (typeof value === "string") nextSeed[name] = value;
+      }
+    }
+    for (const name of Object.keys(seededInputs)) {
+      if (!(name in nextSeed)) delete inputValues[name];
+    }
+    for (const [name, value] of Object.entries(nextSeed)) {
+      if (seededInputs[name] !== value) inputValues[name] = value;
+    }
+    seededInputs = nextSeed;
+  });
 
   function stateChange(changes: Array<{ path: string; value: unknown }>): void {
     for (const change of changes) {
@@ -49,11 +66,9 @@
     </button>
   </div>
   <div class="panel-body">
-    {#if translated}
-      <JsonUIProvider initialState={translated.initialState} {handlers} onStateChange={stateChange}>
-        <Renderer spec={translated.spec} {registry} />
-      </JsonUIProvider>
-    {/if}
+    <JsonUIProvider initialState={panel.view.state ?? {}} {handlers} onStateChange={stateChange}>
+      <Renderer spec={panel.view} {registry} />
+    </JsonUIProvider>
   </div>
 </div>
 

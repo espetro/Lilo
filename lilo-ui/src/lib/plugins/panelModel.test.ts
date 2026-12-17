@@ -1,50 +1,121 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { coerceCatalogNode, coercePluginPanelRow } from "./panelModel";
+import { coercePanelSpec, coercePluginPanelRow } from "./panelModel";
 
-test("the catalog keeps the five safe node kinds with their required fields", () => {
-	const node = coerceCatalogNode({
-		type: "column",
-		children: [
-			{ type: "text", text: "Two tasks left" },
-			{ type: "badge", text: "2" },
-			{ type: "input", name: "task", placeholder: "Add a task", action: "add" },
-			{ type: "button", title: "Add", action: "add" },
-		],
-	});
-	assert.equal(node?.type, "column");
-	assert.equal(node?.children?.length, 4);
-	assert.deepEqual(node?.children?.[2], { type: "input", name: "task", placeholder: "Add a task", action: "add" });
+const leaf = (type: "text" | "badge" = "text", text = "Ready") => ({ type, props: { text } });
+
+const tasksSpec = () => ({
+	root: "root",
+	elements: {
+		root: { type: "column", children: ["inputRow", "summary"] },
+		inputRow: { type: "row", children: ["taskInput", "addButton"] },
+		taskInput: {
+			type: "input",
+			props: { name: "task", placeholder: "Add a task", value: { $bindState: "/inputs/task" } },
+			on: { commit: { action: "panelAction", params: { action: "add" } } },
+		},
+		addButton: {
+			type: "button",
+			props: { title: "Add" },
+			on: { press: { action: "panelAction", params: { action: "add" } } },
+		},
+		summary: { type: "badge", props: { text: "2 tasks open" } },
+	},
+	state: { inputs: { task: "" } },
 });
 
-test("html and malformed nodes are dropped, and a valid branch survives beside one", () => {
-	assert.equal(coerceCatalogNode({ type: "html", html: "<b>unsafe</b>" }), null);
-	const row = coerceCatalogNode({
-		type: "row",
-		children: [
-			{ type: "html", html: "<script>alert(1)</script>" },
-			{ type: "text", text: "safe" },
-		],
-	});
-	assert.deepEqual(row?.children, [{ type: "text", text: "safe" }]);
-	assert.equal(coerceCatalogNode({ type: "button", title: "No action" }), null);
-	assert.equal(coerceCatalogNode({ type: "input" }), null);
+test("coercePanelSpec accepts a flat json-render spec with the six panel components and state", () => {
+	const spec = coercePanelSpec(tasksSpec());
+	assert.equal(spec?.root, "root");
+	assert.equal(spec?.elements.inputRow?.children?.length, 2);
+	assert.deepEqual(spec?.state, { inputs: { task: "" } });
+	assert.deepEqual(coercePanelSpec({ root: "root", elements: { root: leaf() } })?.state, undefined);
 });
 
-test("deep nesting and wide trees stop before the plugin can monopolize the chrome", () => {
-	let deep: Record<string, unknown> = { type: "text", text: "bottom" };
-	for (let depth = 0; depth < 20; depth += 1) deep = { type: "column", children: [deep] };
-	assert.equal(coerceCatalogNode(deep), null);
+test("coercePanelSpec rejects the legacy nested tree, unknown components and unknown actions", () => {
+	assert.equal(coercePanelSpec({ type: "text", text: "Ready" }), null);
+	assert.equal(coercePanelSpec({ root: "root", elements: { root: { type: "html", props: { html: "<b>hi</b>" } } } }), null);
 
-	const wide = coerceCatalogNode({
-		type: "column",
-		children: Array.from({ length: 250 }, (_, index) => ({ type: "text", text: String(index) })),
-	});
-	assert.ok((wide?.children?.length ?? 0) < 250);
+	const spec = tasksSpec();
+	assert.equal(coercePanelSpec({
+		...spec,
+		elements: {
+			...spec.elements,
+			addButton: { type: "button", props: { title: "Add" }, on: { press: { action: "runScript", params: { action: "add" } } } },
+		},
+	}), null);
 });
 
-test("a panel row keeps a valid slot and badge and drops rows without a catalog", () => {
-	const view = { type: "text", text: "Ready" } as const;
+test("coercePanelSpec enforces the panel prop and event contract", () => {
+	assert.equal(coercePanelSpec({ root: "root", elements: { root: leaf("text", "") } }), null);
+	assert.equal(coercePanelSpec({ root: "root", elements: { root: { type: "row", children: [] } } }), null);
+	assert.equal(coercePanelSpec({ root: "root", elements: { root: { type: "button", props: { title: "Add" } } } }), null);
+	assert.equal(coercePanelSpec({
+		root: "root",
+		elements: { root: { type: "button", props: { title: "Add" }, on: { press: { action: "panelAction", params: { action: "" } } } } },
+	}), null);
+	assert.equal(coercePanelSpec({
+		root: "root",
+		elements: { root: { type: "input", props: { name: "task", value: { $bindState: "/other/task" } } } },
+	}), null);
+
+	const watched = tasksSpec();
+	assert.equal(coercePanelSpec({
+		...watched,
+		elements: {
+			...watched.elements,
+			taskInput: {
+				...watched.elements.taskInput,
+				watch: { "/inputs/task": { action: "panelAction", params: { action: "add" } } },
+			},
+		},
+	}), null);
+});
+
+test("coercePanelSpec rejects cycles, orphans and missing children", () => {
+	assert.equal(coercePanelSpec({
+		root: "a",
+		elements: {
+			a: { type: "column", children: ["b"] },
+			b: { type: "column", children: ["a"] },
+		},
+	}), null);
+	assert.equal(coercePanelSpec({ root: "root", elements: { root: leaf(), orphan: leaf() } }), null);
+	assert.equal(coercePanelSpec({ root: "root", elements: { root: { type: "column", children: ["missing"] } } }), null);
+});
+
+test("deep nesting, wide trees and large repeat expansions stop before the chrome", () => {
+	const chain: Record<string, unknown> = {};
+	for (let level = 1; level <= 12; level += 1) {
+		chain[`n${level}`] = level === 12 ? leaf() : { type: "column", children: [`n${level + 1}`] };
+	}
+	assert.ok(coercePanelSpec({ root: "n1", elements: chain }));
+	chain.n13 = leaf();
+	chain.n12 = { type: "column", children: ["n13"] };
+	assert.equal(coercePanelSpec({ root: "n1", elements: chain }), null);
+
+	const wide: Record<string, unknown> = {};
+	for (let index = 0; index < 199; index += 1) wide[`t${index}`] = leaf();
+	wide.root = { type: "column", children: Array.from({ length: 199 }, (_, index) => `t${index}`) };
+	assert.ok(coercePanelSpec({ root: "root", elements: wide }));
+	wide.t199 = leaf();
+	wide.root = { type: "column", children: Array.from({ length: 200 }, (_, index) => `t${index}`) };
+	assert.equal(coercePanelSpec({ root: "root", elements: wide }), null);
+
+	const repeated = {
+		root: "root",
+		elements: {
+			root: { type: "column", children: ["row"] },
+			row: { type: "row", repeat: { statePath: "/items" }, children: ["label"] },
+			label: leaf(),
+		},
+		state: { items: Array.from({ length: 199 }, () => 1) },
+	};
+	assert.equal(coercePanelSpec(repeated), null);
+});
+
+test("a panel row keeps a valid slot and badge and drops rows without a flat spec", () => {
+	const view = { root: "root", elements: { root: leaf() } };
 	const row = coercePluginPanelRow({
 		id: "app.example/todo", pluginID: "app.example", panelID: "todo", title: "Tasks",
 		view, badge: "3", open: true, slot: "sidebar-left",

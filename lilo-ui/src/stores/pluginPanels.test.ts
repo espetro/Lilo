@@ -10,7 +10,7 @@ const panel = (id: string, overrides: Record<string, unknown> = {}) => ({
 	pluginID: "app.example",
 	panelID: id,
 	title: id,
-	view: { type: "text", text: "Ready" },
+	view: { root: "root", elements: { root: { type: "text", props: { text: "Ready" } } } },
 	open: false,
 	slot: "footer",
 	...overrides,

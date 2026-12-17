@@ -118,24 +118,34 @@ export function pluginPanelFixtures(): BridgePluginPanelRow[] {
 			panelID: "tasks",
 			title: "Tasks",
 			view: {
-				type: "column",
-				children: [
-					{
-						type: "row",
-						children: [
-							{ type: "input", name: "task", placeholder: "Add a task", action: "add" },
-							{ type: "button", title: "Add", action: "add" },
-						],
+				root: "root",
+				elements: {
+					root: {
+						type: "column",
+						props: {},
+						children: ["inputRow", "summary", "row-task-one"],
 					},
-					{ type: "text", text: "2 tasks open" },
-					{
-						type: "row",
-						children: [
-							{ type: "button", title: "✓", action: "toggle:task-one" },
-							{ type: "text", text: "Ship the notch" },
-						],
+					inputRow: { type: "row", props: {}, children: ["taskInput", "addButton"] },
+					taskInput: {
+						type: "input",
+						props: { name: "task", placeholder: "Add a task", value: { $bindState: "/inputs/task" } },
+						on: { commit: { action: "panelAction", params: { action: "add" } } },
 					},
-				],
+					addButton: {
+						type: "button",
+						props: { title: "Add" },
+						on: { press: { action: "panelAction", params: { action: "add" } } },
+					},
+					summary: { type: "text", props: { text: "2 tasks open" } },
+					"row-task-one": { type: "row", props: {}, children: ["toggle-task-one", "title-task-one"] },
+					"toggle-task-one": {
+						type: "button",
+						props: { title: "✓" },
+						on: { press: { action: "panelAction", params: { action: "toggle:task-one" } } },
+					},
+					"title-task-one": { type: "text", props: { text: "Ship the notch" } },
+				},
+				state: { inputs: { task: "" } },
 			},
 			badge: "2",
 			open: false,

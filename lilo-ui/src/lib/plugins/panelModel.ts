@@ -1,54 +1,116 @@
-import type { BridgePluginCatalogNode, BridgePluginPanelRow, BridgePluginPanelSlot } from "../bridge/protocol";
+import { getByPath, resolveRepeatItemStatePath, resolveRepeatStatePath, validateSpec } from "@json-render/core";
+import type { BridgePluginPanelElement, BridgePluginPanelRow, BridgePluginPanelSlot, BridgePluginPanelSpec } from "../bridge/protocol";
 
 export type PluginPanelRow = BridgePluginPanelRow;
-export type PluginCatalogNode = BridgePluginCatalogNode;
+export type PluginPanelSpec = BridgePluginPanelSpec;
 
 export const PANEL_SLOTS: readonly BridgePluginPanelSlot[] = ["address-left", "address-right", "sidebar-left", "sidebar-right", "footer"];
 export const DEFAULT_PANEL_SLOT: BridgePluginPanelSlot = "footer";
 
 const text = (value: unknown): string => (typeof value === "string" ? value : "");
-const NODE_TYPES: readonly PluginCatalogNode["type"][] = ["text", "badge", "row", "column", "button", "input"];
+const isObject = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);
+const nonEmpty = (value: unknown): value is string => typeof value === "string" && value.length > 0;
+const COMPONENT_TYPES = new Set(["text", "badge", "row", "column", "button", "input"]);
 const MAX_DEPTH = 12;
 const MAX_NODES = 200;
 
-/** Drops a malformed node rather than letting plugin data shape the chrome outside the catalog. */
-export function coerceCatalogNode(raw: unknown, depth = 0, budget = { left: MAX_NODES }): PluginCatalogNode | null {
-	if (depth > MAX_DEPTH || budget.left <= 0 || typeof raw !== "object" || raw === null) return null;
-	const input = raw as Record<string, unknown>;
-	const type = input.type as PluginCatalogNode["type"];
-	if (!NODE_TYPES.includes(type)) return null;
-	budget.left -= 1;
-	const node: PluginCatalogNode = { type };
-	if (type === "text" || type === "badge") {
-		if (!text(input.text)) return null;
-		node.text = text(input.text);
+const keysWithin = (value: Record<string, unknown>, allowed: readonly string[]): boolean =>
+	Object.keys(value).every((key) => allowed.includes(key));
+
+function validEvents(on: unknown, allowed: readonly string[], required?: string): boolean {
+	if (on === undefined) return required === undefined;
+	if (!isObject(on)) return false;
+	if (required && !(required in on)) return false;
+	return Object.entries(on).every(([event, list]) => {
+		if (!allowed.includes(event) || !isObject(list)) return false;
+		const params = list.params;
+		return keysWithin(list, ["action", "params"])
+			&& list.action === "panelAction"
+			&& isObject(params)
+			&& Object.keys(params).length === 1
+			&& nonEmpty(params.action);
+	});
+}
+
+function validElement(element: BridgePluginPanelElement): boolean {
+	const props = element.props;
+	const noChildren = !element.children || element.children.length === 0;
+	switch (element.type) {
+		case "text":
+		case "badge":
+			return Object.keys(props).length === 1 && nonEmpty(props.text) && noChildren;
+		case "row":
+		case "column":
+			return Object.keys(props).length === 0 && (element.children?.length ?? 0) > 0;
+		case "button":
+			return Object.keys(props).length === 1 && nonEmpty(props.title) && noChildren
+				&& validEvents(element.on, ["press"], "press");
+		case "input": {
+			if (!keysWithin(props, ["name", "placeholder", "value"]) || !nonEmpty(props.name)
+				|| props.name.includes("/") || props.name.includes("~") || !noChildren
+				|| (props.placeholder !== undefined && typeof props.placeholder !== "string")
+				|| !validEvents(element.on, ["commit"])) return false;
+			if (props.value === undefined || typeof props.value === "string") return true;
+			return isObject(props.value) && Object.keys(props.value).length === 1
+				&& props.value.$bindState === `/inputs/${props.name}`;
+		}
+		default:
+			return false;
 	}
-	if (type === "button") {
-		if (!text(input.title) || !text(input.action)) return null;
-		node.title = text(input.title);
-		node.action = text(input.action);
+}
+
+/** Drops a spec outside the panel contract rather than letting plugin data reach the renderer. */
+export function coercePanelSpec(raw: unknown): PluginPanelSpec | null {
+	if (!isObject(raw) || !keysWithin(raw, ["root", "elements", "state"])
+		|| !nonEmpty(raw.root) || !isObject(raw.elements)
+		|| Object.keys(raw.elements).length > MAX_NODES
+		|| (raw.state !== undefined && !isObject(raw.state))) return null;
+
+	const elements: Record<string, BridgePluginPanelElement> = {};
+	for (const [key, element] of Object.entries(raw.elements)) {
+		if (!isObject(element) || !keysWithin(element, ["type", "props", "children", "visible", "on", "repeat"])
+			|| !COMPONENT_TYPES.has(element.type as string) || (element.props !== undefined && !isObject(element.props))
+			|| (element.children !== undefined && (!Array.isArray(element.children) || !element.children.every((key) => typeof key === "string")))
+			|| (element.repeat !== undefined && (!isObject(element.repeat) || !keysWithin(element.repeat, ["statePath", "key"])))) return null;
+		elements[key] = { ...(element as unknown as BridgePluginPanelElement), props: element.props ?? {} };
 	}
-	if (type === "input") {
-		if (!text(input.name)) return null;
-		node.name = text(input.name);
-		if (text(input.placeholder)) node.placeholder = text(input.placeholder);
-		if (typeof input.value === "string") node.value = input.value;
-		if (text(input.action)) node.action = text(input.action);
-	}
-	if (type === "row" || type === "column") {
-		if (!Array.isArray(input.children)) return null;
-		const children = input.children.map((child) => coerceCatalogNode(child, depth + 1, budget)).filter((child) => child !== null);
-		if (!children.length) return null;
-		node.children = children;
-	}
-	return node;
+
+	const spec: PluginPanelSpec = { root: raw.root, elements, ...(raw.state !== undefined ? { state: raw.state } : {}) };
+	if (!validateSpec(spec, { checkOrphans: true }).valid) return null;
+
+	let budget = MAX_NODES;
+	const reachable = new Set<string>();
+	const walk = (key: string, repeatBasePath: string | null, ancestors: ReadonlySet<string>, depth: number, copies: number): boolean => {
+		if (depth > MAX_DEPTH || copies <= 0 || budget < copies || ancestors.has(key)) return false;
+		const element = spec.elements[key];
+		if (!element || !validElement(element)) return false;
+		budget -= copies;
+		reachable.add(key);
+		let childCopies = copies;
+		let childBase = repeatBasePath;
+		if (element.repeat) {
+			const path = resolveRepeatStatePath(element.repeat.statePath, repeatBasePath);
+			if (!path) return false;
+			childBase = resolveRepeatItemStatePath(path, 0);
+			if (spec.state) {
+				const items = getByPath(spec.state, path);
+				if (!Array.isArray(items)) return false;
+				childCopies = copies * Math.max(1, items.length);
+			}
+		}
+		const nextAncestors = new Set(ancestors).add(key);
+		return (element.children ?? []).every((child) => walk(child, childBase, nextAncestors, depth + 1, childCopies));
+	};
+
+	if (!walk(spec.root, null, new Set(), 1, 1)) return null;
+	return reachable.size === Object.keys(spec.elements).length ? spec : null;
 }
 
 export function coercePluginPanelRow(raw: Partial<PluginPanelRow> | null | undefined): PluginPanelRow | null {
 	const id = text(raw?.id);
 	const pluginID = text(raw?.pluginID);
 	const panelID = text(raw?.panelID);
-	const view = coerceCatalogNode(raw?.view);
+	const view = coercePanelSpec(raw?.view);
 	if (!id || !pluginID || !panelID || !view) return null;
 	const slot = PANEL_SLOTS.includes(raw?.slot as BridgePluginPanelSlot) ? raw?.slot as BridgePluginPanelSlot : DEFAULT_PANEL_SLOT;
 	return {

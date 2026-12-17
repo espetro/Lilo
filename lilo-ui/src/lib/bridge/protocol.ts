@@ -1,3 +1,4 @@
+import type { VisibilityCondition } from "@json-render/core";
 import type { BridgeTabSnapshot } from "./tabProtocol.gen";
 
 export type EmptyPayload = Record<string, never>;
@@ -1577,16 +1578,27 @@ export interface BridgePluginRow {
 
 export type BridgePluginPanelSlot = "address-left" | "address-right" | "sidebar-left" | "sidebar-right" | "footer";
 
-/** One declarative catalog node. The host validates the same shape before it reaches the chrome. */
-export interface BridgePluginCatalogNode {
-	type: "text" | "badge" | "row" | "column" | "button" | "input";
-	text?: string;
-	title?: string;
-	action?: string;
-	name?: string;
-	placeholder?: string;
-	value?: string;
-	children?: BridgePluginCatalogNode[];
+export type BridgePluginPanelComponent = "text" | "badge" | "row" | "column" | "button" | "input";
+
+export interface BridgePluginPanelActionBinding {
+	action: "panelAction";
+	params: { action: string };
+}
+
+export interface BridgePluginPanelElement {
+	type: BridgePluginPanelComponent;
+	props: Record<string, unknown>;
+	children?: string[];
+	visible?: VisibilityCondition;
+	repeat?: { statePath: string | { $item: string }; key?: string };
+	on?: Record<string, BridgePluginPanelActionBinding>;
+}
+
+/** One flat json-render spec restricted to Lilo's panel catalog; the host validates it before publishing. */
+export interface BridgePluginPanelSpec {
+	root: string;
+	elements: Record<string, BridgePluginPanelElement>;
+	state?: Record<string, unknown>;
 }
 
 /** One plugin-contributed notch panel and the user's own placement state. */
@@ -1595,7 +1607,7 @@ export interface BridgePluginPanelRow {
 	pluginID: string;
 	panelID: string;
 	title: string;
-	view: BridgePluginCatalogNode;
+	view: BridgePluginPanelSpec;
 	badge?: string;
 	open: boolean;
 	slot: BridgePluginPanelSlot;

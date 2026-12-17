@@ -4,7 +4,7 @@ import { z } from "zod";
 
 /**
  * The plugin panel catalog: the only components a sidecar may render.
- * Mirrors the legacy six-node catalog one-to-one so existing panels translate.
+ * Validated host-side in PluginCore and again at the chrome boundary.
  */
 export const pluginCatalog = defineCatalog(schema, {
 	components: {

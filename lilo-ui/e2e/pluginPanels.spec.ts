@@ -33,6 +33,33 @@ test("catalog input and button send one action with the current values", async (
 		.toEqual([{ pluginID: "com.example.automations", panelID: "tasks", action: "add", values: { task: "Write the release note" } }]);
 });
 
+test("live updates keep in-progress typing unless the spec changes the input seed", async ({ page }) => {
+	await boot(page);
+	await page.getByRole("button", { name: "Toggle Tasks panel" }).click();
+	const input = page.getByRole("textbox", { name: "Add a task" });
+	await input.fill("Draft release");
+
+	const pushPanel = async (seed: string, badge: string) => {
+		const panel = pluginPanelFixtures()[0];
+		panel.open = true;
+		panel.badge = badge;
+		panel.view.state = { inputs: { task: seed } };
+		await page.evaluate((panels) => window.__lilo?.receive({ event: "pluginPanelsChanged", panels }), [panel]);
+	};
+
+	await pushPanel("", "3");
+	await expect(input).toHaveValue("Draft release");
+	await page.getByRole("button", { name: "Add", exact: true }).click();
+	expect((await sentCommands(page)).filter((command) => command.action === "pluginPanelAction").map((command) => command.payload))
+		.toEqual([{ pluginID: "com.example.automations", panelID: "tasks", action: "add", values: { task: "Draft release" } }]);
+
+	await pushPanel("Seeded task", "4");
+	await expect(input).toHaveValue("Seeded task");
+	await page.getByRole("button", { name: "✓" }).click();
+	expect((await sentCommands(page)).filter((command) => command.action === "pluginPanelAction").map((command) => command.payload)[1])
+		.toEqual({ pluginID: "com.example.automations", panelID: "tasks", action: "toggle:task-one", values: { task: "Seeded task" } });
+});
+
 test("the user owns the panel slot and can close the panel", async ({ page }) => {
 	await boot(page);
 	await page.getByRole("button", { name: "Toggle Tasks panel" }).click();
