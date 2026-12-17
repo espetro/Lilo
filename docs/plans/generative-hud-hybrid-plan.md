@@ -65,11 +65,13 @@ Status 2026-12-14: done. The root cause was chrome-side staleness, not enablemen
 Replace the hand-rolled six-node catalog with the json-render dependency, keeping the security posture.
 
 1. **Spike** `@json-render/svelte` inside `lilo-ui` rendering the Tasks panel end to end, with a Lilo component catalog registered into json-render rather than the default one. Decide catalog membership by what Lilo chrome already owns (text, badge, button, input, row, column at first). **Done (3dd13332)**: pinned 0.23.2 (0.24.0 was inside the 7-day vetting window); the legacy nested tree translates to a flat `{ root, elements }` spec at the chrome boundary and renders through json-render's registry, state store and action bindings; the custom recursive renderer is deleted. Captures pixel-identical in both engines (7/8 byte-identical, one 0.06% AA noise in an unrelated sidebar strip), panel e2e tests pass unchanged, translated specs pass `validateSpec`. Measured cost: +149.1 KB embedded bundle, all in the deferred chunk (zero first-frame cost beyond 336 bytes of shared-chunk repacking). Input values bind `$bindState` to `/inputs/<name>` and ride in the action payload as before, preserving the wire contract.
-2. **Validation boundary decision.** Validate in Swift before specs reach the chrome, either through the `JSONRenderCore` Swift package or by keeping a small Swift-side validator that understands the json-render spec shape. The current invariant stands: invalid specs never reach the renderer. Keep the depth and node-count caps.
-3. **Wire format migration.** `panel.update` accepts the json-render `{ root, elements, state }` spec. The spike's translator already serves as the migration shim at the chrome boundary; migrating the wire means moving validation of the flat spec into the host and having bundled plugins emit specs directly, then deleting the shim.
-4. **Streaming.** Evaluate `SpecStreamCompiler`/JSONL patches for incremental updates where full-view replacement is wasteful; adopt only if measured cost justifies it.
+2. **Validation boundary decision. Done:** `PluginCore` pins `vercel-labs/json-render` 0.23.2 and validates flat specs with `JSONRenderCore` (`validateSpecJSON` at depth 12 and 200 visits, `validateCatalog` for Lilo's six components and `panelAction`) plus narrow checks for prop types, action payloads, cycles, orphans and repeat expansion. Unknown components, actions, `slots` and `watch` never reach chrome.
+3. **Wire format migration. Done:** `panel.update` and `panels/<id>.json` carry `{ root, elements, state }` directly. Tasks and the chrome consume the flat spec with no shim; `translate.ts`, the legacy nested-tree validator and legacy fixtures are deleted. Live panel updates preserve in-progress typing when the input seed is unchanged and adopt deliberate seed changes.
+4. **Streaming. Not adopted:** on the migrated Tasks panel (549 B static, 2,342 B at the six-task display cap), JSONL patches save 289 to 1,444 B per update, while host `SpecStreamCompiler` compilation plus the mandatory full validation costs ~2.1x a full decode and validate (0.40 ms vs 0.19 ms) and adds stateful diff, resync and JXA diffing complexity. Full-spec replacement with Svelte's keyed element diffing stays.
 
 Exit criteria: json-render is a real dependency rendering plugin UI in the app; the custom recursive renderer is deleted; validation still happens host-side.
+
+Status 2026-12-17: done (`b231b91a`, `6ba3fa48`). Host and chrome validate the same flat contract, Tasks emits specs directly, the shim is deleted, and full-spec replacement remains the update wire.
 
 ## Phase 3: HUD surface decomposition
 
@@ -107,7 +109,7 @@ Each phase gate is evidence-based per the multi-agent roadmap's operating loop: 
 ## Open questions
 
 1. The third product bullet from the directing discussion was cut off; this plan covers the HUD-decomposition and agent-first bullets only.
-2. Validation boundary: `JSONRenderCore` Swift package vs a small Swift validator over the json-render wire shape. The Linux-testability constraint weighs toward the package, since it is already Linux-compatible upstream and a second validator repeats the spec; the phase 2 spike confirms with measured cost rather than reopening the question.
+2. Validation boundary: resolved in Phase 2 with `JSONRenderCore` 0.23.2 in `PluginCore` (Foundation-only, zero transitive dependencies, Linux-compatible) plus narrow Lilo catalog checks.
 3. How much engine-abstraction investment is justified now, given the engine is not being swapped: the recommendation is zero beyond existing seams, revisited only when upstream's engine is inspectable.
 4. Which core chrome feature dogfoods first in phase 3.3; downloads stack is the leading candidate because it is small, self-contained and already card-shaped.
 5. Whether mods eventually gain a bundled-component runtime (bark-style executable UI) in addition to declarative specs, or whether json-render plus sidecar logic covers the range. Defer until phase 3 evidence exists.
