@@ -259,7 +259,10 @@ final class BrowserStateStore {
         case let .renameTab(spaceId, tabId, title):
             return try mutateSpaceTab(spaceId: spaceId) { session in
                 guard let tab = session.tab(id: tabId) else { throw BrowserMutationError.missingTab(tabId) }
-                guard tab.isPinned || tab.isBookmarked else { return }
+                // Conversations rename through the host, which keeps their title, folder and
+                // details file in step; the command stays open to them so a pinned rename's
+                // custom title never shadows the name the user just gave.
+                guard tab.isPinned || tab.isBookmarked || tab.kind == .agent else { return }
                 session.renameTab(tabId, title: title)
             }
         case let .createFolder(spaceId, folder, section, parentFolderId):

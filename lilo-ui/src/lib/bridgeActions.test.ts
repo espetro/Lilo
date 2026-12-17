@@ -83,6 +83,39 @@ test("tabActions.restoreClosed forwards restoreClosedTab", async () => {
 	});
 });
 
+test("tabActions.setResponsiveMode forwards the device toolbar's viewport", async () => {
+	postedMessages.length = 0;
+	installBridgeWindow();
+
+	const { tabActions } = await import("./bridge/actions");
+
+	tabActions.setResponsiveMode({
+		width: 393,
+		height: 852,
+		deviceScaleFactor: 2,
+		mobileUserAgent: true,
+	});
+
+	assert.deepEqual(postedMessages.at(-1), {
+		action: "setResponsiveMode",
+		payload: { width: 393, height: 852, deviceScaleFactor: 2, mobileUserAgent: true },
+	});
+});
+
+test("tabActions.setResponsiveMode without a size turns the preview off", async () => {
+	postedMessages.length = 0;
+	installBridgeWindow();
+
+	const { tabActions } = await import("./bridge/actions");
+
+	tabActions.setResponsiveMode();
+
+	assert.deepEqual(postedMessages.at(-1), {
+		action: "setResponsiveMode",
+		payload: {},
+	});
+});
+
 test("coerceTabFolderSnapshot keeps folder identity and presentation fields only", async () => {
 	const { coerceTabFolderSnapshot } = await import("./bridge/coerce");
 
@@ -159,6 +192,19 @@ test("tabActions.unsplitTab forwards the pane's tab id", async () => {
 
 	assert.deepEqual(postedMessages.at(-1), {
 		action: "unsplitTab",
+		payload: { tabId: "tab-beta" },
+	});
+});
+
+test("tabActions.maximizeSplitPane forwards the pane's tab id", async () => {
+	postedMessages.length = 0;
+	installBridgeWindow();
+
+	const { tabActions } = await import("./bridge/actions");
+	tabActions.maximizeSplitPane("tab-beta");
+
+	assert.deepEqual(postedMessages.at(-1), {
+		action: "maximizeSplitPane",
 		payload: { tabId: "tab-beta" },
 	});
 });

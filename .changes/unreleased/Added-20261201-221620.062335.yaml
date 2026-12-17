@@ -1,0 +1,3 @@
+kind: Added
+body: Plugins can ship agent skills, which Lilo links into the shared agent skills folder while the plugin is enabled and unlinks when it is disabled without touching your own skills
+time: 2026-12-01T22:16:20.062335-08:00

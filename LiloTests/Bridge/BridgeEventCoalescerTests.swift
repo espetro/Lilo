@@ -274,12 +274,12 @@ final class BridgeEventCoalescerTests: XCTestCase {
         XCTAssertEqual(tabIdsBySpace, ["s": ["t1", "t2"], "other": ["t3"]])
     }
 
-    func test_add_commandKeyChanged_lastWriteWins() {
+    func test_add_linkModifiersChanged_lastWriteWins() {
         var coalescer = BridgeEventCoalescer()
-        XCTAssertTrue(coalescer.add(event: "commandKeyChanged", data: ["down": true]))
-        XCTAssertTrue(coalescer.add(event: "commandKeyChanged", data: ["down": false]))
+        XCTAssertTrue(coalescer.add(event: "linkModifiersChanged", data: ["command": true, "shift": false]))
+        XCTAssertTrue(coalescer.add(event: "linkModifiersChanged", data: ["command": false, "shift": false]))
         let drained = coalescer.drain()
         XCTAssertEqual(drained.count, 1)
-        XCTAssertEqual(drained[0].data["down"] as? Bool, false)
+        XCTAssertEqual(drained[0].data["command"] as? Bool, false)
     }
 }

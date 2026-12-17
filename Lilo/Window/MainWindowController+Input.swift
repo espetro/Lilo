@@ -61,11 +61,11 @@ extension MainWindowController {
             endTabGlance(notify: true)
         } else if changesPeek != nil {
             dismissChangesPeek()
+        } else if pageShellOpen {
+            // The chrome closes the system screen covering the page; the tab under it, and its Peek, stay.
+            bridgeRouter.send(event: "closePageShell")
         } else if let peek = pagePopups.values.first(where: { unsafe $0.peekView?.superview != nil }) {
             peek.requestClose()
-        } else if pageShellOpen {
-            // The chrome closes the system screen covering the page; the tab under it stays.
-            bridgeRouter.send(event: "closePageShell")
         } else if let id = tabManager.activeOpenTabId {
             closeTabStateFirst(id: id)
         }
@@ -235,6 +235,37 @@ extension MainWindowController {
     @objc func showWebInspectorResources(_ sender: Any?) { focusedEngineTab?.showWebInspectorResources() }
     @objc func toggleWebInspectorPageProfiling(_ sender: Any?) { focusedEngineTab?.toggleWebInspectorPageProfiling() }
 
+    /// Enters or leaves the responsive-design preview of the focused tab, as Safari's Develop menu does.
+    @objc func toggleResponsiveDesignMode(_ sender: Any?) {
+        guard let engine = focusedEngineTab else { return }
+        if engine.responsiveMode != nil {
+            responsiveDesign.apply(nil, to: engine)
+        } else {
+            // A phone's size, so the mode is on at once; the chrome's toolbar then picks the size.
+            responsiveDesign.apply(ResponsiveMode(size: ResponsiveMode.presets[1].size), to: engine)
+        }
+        bridgeRouter.send(event: "responsiveModeChanged", data: responsiveModePayload())
+    }
+
+    /// The chrome's device toolbar changes the preview of the tab on screen.
+    func setResponsiveMode(_ mode: ResponsiveMode?) {
+        guard let engine = tabManager.activeEngineTab else { return }
+        responsiveDesign.apply(mode, to: engine)
+        bridgeRouter.send(event: "responsiveModeChanged", data: responsiveModePayload())
+    }
+
+    /// The preview the chrome shows, for the tab on screen.
+    func responsiveModePayload() -> [String: Any] {
+        guard let mode = responsiveDesign.currentMode else { return ["active": false] }
+        return [
+            "active": true,
+            "width": Double(mode.size.width),
+            "height": Double(mode.size.height),
+            "deviceScaleFactor": Double(mode.deviceScaleFactor),
+            "mobileUserAgent": mode.mobileUserAgent
+        ]
+    }
+
     @objc func reloadCurrentPageFromOrigin(_ sender: Any?) {
         if let engine = focusedEngineTab, engine !== tabManager.activeEngineTab { return engine.reloadFromOrigin() }
         if let host = tabManager.activeTab?.url?.faviconKey, let space = context.spaceManager?.space(with: tabManager.currentSpaceId) {
@@ -278,7 +309,12 @@ extension MainWindowController {
     /// A page picked in the History menu loads in the current tab.
     @objc func openHistoryItem(_ sender: NSMenuItem) {
         guard let url = sender.representedObject as? URL else { return }
-        if tabManager.activeTab?.kind == .web, let engine = tabManager.activeEngineTab { engine.loadURL(url) } else { createTabStateFirst(url: url) }
+        if tabManager.activeTab?.kind == .web, let engine = tabManager.activeEngineTab {
+            closePeeks(over: tabManager.activeOpenTabId)
+            engine.loadURL(url)
+        } else {
+            createTabStateFirst(url: url)
+        }
     }
     @objc func openHelp(_ sender: Any?) { createTabStateFirst(url: URL(string: "https://github.com/Alexays/Lilo#readme")) }
     @objc func reportIssue(_ sender: Any?) {
@@ -407,23 +443,16 @@ extension MainWindowController {
 
     func handleMonitoredKeyboardEvent(_ event: NSEvent) -> Bool {
         // Every window's monitor sees every key: a browser window handles its own, and the
-        // active one also those of floating panels (extension popovers, panels). Page popups,
-        // the detached inspector, sheets and modal panels keep their keys.
+        // active one also those of floating panels without commands of their own (extension popovers,
+        // panels). Page popups, Little windows, the detached inspector, sheets and modal panels keep theirs.
         let target = event.window
         guard target === window
             || (context.windows.activeWindow === self
-                && (target == nil || (target is NSPanel && !(target is NSSavePanel)
+                && (target == nil || (target is NSPanel && !(target is LittlePanel) && !(target is NSSavePanel)
                     && target?.sheetParent == nil && NSApp.modalWindow == nil)))
         else { return false }
         if isShowingWhatsNew { return false }
-        if event.type == .flagsChanged {
-            // Pushes Command-key state to the chrome so the hover-link pill can flag "open in background tab".
-            let down = event.modifierFlags.contains(.command)
-            if down != lastCommandKeyDown {
-                lastCommandKeyDown = down
-                bridgeRouter.send(event: "commandKeyChanged", data: ["down": down])
-            }
-        }
+        if event.type == .flagsChanged { syncLinkModifiers(event.modifierFlags) }
         if event.type == .keyDown, let id = recordingShortcutId {
             recordShortcut(event, for: id)
             return true
@@ -495,6 +524,7 @@ extension MainWindowController {
         case "window.close": window?.performClose(nil)
         case "location.open": openLocation(nil)
         case "devtools.inspector": showWebInspector(nil)
+        case "devtools.responsiveDesign": toggleResponsiveDesignMode(nil)
         case "page.reload": reloadCurrentPage(nil)
         case "page.reloadFromOrigin": reloadCurrentPageFromOrigin(nil)
         case "history.back": goBackInHistory(nil)

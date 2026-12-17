@@ -257,9 +257,10 @@ struct TabLifecycleCoordinator {
         })
     }
 
-    /// Every discard spares tabs with unsaved form input; they can still be frozen.
+    /// Every discard spares tabs with unsaved form input, and tabs with a Peek or popup: a reloaded page loses what
+    /// the user opened it over, and a popup its `window.opener`. Both can still be frozen.
     private func shouldRetainFromDiscard(_ tab: Tab, restoringTabIds: [UUID: Date], now: Date) -> Bool {
-        shouldRetainProtected(tab, restoringTabIds: restoringTabIds, now: now) || tab.hasUnsavedFormData
+        shouldRetainProtected(tab, restoringTabIds: restoringTabIds, now: now) || tab.hasUnsavedFormData || tab.hasPopup
     }
 
     /// Idle discard also spares pinned tabs. They can still be frozen and stay subject to budget, LRU

@@ -3,12 +3,14 @@
      and the Agents popover: the row keeps only the orange dot. -->
 <script lang="ts">
   import "../../lib/i18n/agentsCatalog";
+  import { tick } from "svelte";
   import ConversationIcon from "../agents/ConversationIcon.svelte";
   import { tabActions } from "../../lib/bridge/actions";
   import { t } from "../../lib/i18n/state.svelte";
   import type { FolderState } from "../../stores/folders.svelte";
   import { optimisticallyActivateTab } from "../../stores/sidebar.svelte";
   import { tabDisplayTitle, type TabState } from "../../stores/tabs.svelte";
+  import { conversationActions } from "../agents/conversationActions";
 
   let {
     folder,
@@ -37,6 +39,26 @@
   } = $props();
 
   const title = $derived(tabDisplayTitle(tab.title ?? "") || t("agents.row.untitled"));
+  // Double-click the title to rename the conversation, open or not: unlike a tab's rename, a
+  // conversation's is never gated on pinning or bookmarking.
+  let renaming = $state(false);
+  let draft = $state("");
+  let renameInput: HTMLInputElement | undefined = $state();
+
+  async function startRename(): Promise<void> {
+    if (!interactive) return;
+    draft = title === t("agents.row.untitled") ? "" : title;
+    renaming = true;
+    await tick();
+    renameInput?.focus();
+    renameInput?.select();
+  }
+
+  function commitRename(): void {
+    renaming = false;
+    const name = draft.trim();
+    if (name !== title) conversationActions.rename(tab.id, name);
+  }
   const waiting = $derived(!!tab.awaitingInputSince);
   const busy = $derived(tab.terminalState === "busy" || tab.terminalState === "starting");
   const unread = $derived(!!tab.hasUnreadOutput && !isActive);
@@ -95,7 +117,22 @@
   onkeydown={handleKeydown}
 >
   <ConversationIcon agentId={tab.agentId ?? ""} {waiting} {busy} {failed} {unread} />
-  <span class="title">{title}</span>
+  {#if renaming}
+    <input
+      bind:this={renameInput}
+      class="rename"
+      bind:value={draft}
+      aria-label={t("agents.rename.title")}
+      onclick={(event) => event.stopPropagation()}
+      onkeydown={(event) => {
+        if (event.key === "Enter") commitRename();
+        else if (event.key === "Escape") renaming = false;
+      }}
+      onblur={commitRename}
+    />
+  {:else}
+    <span class="title" ondblclick={startRename}>{title}</span>
+  {/if}
   {#if added || removed}
     <span class="diff" aria-hidden="true">
       {#if added}<span class="added">+{added}</span>{/if}
@@ -186,6 +223,25 @@
     font-size: var(--font-size-md);
     line-height: 1.3;
     color: var(--text-primary);
+  }
+
+  .rename {
+    flex: 1;
+    min-width: 0;
+    height: 22px;
+    padding: 0 6px;
+    box-sizing: border-box;
+    border: 0;
+    border-radius: var(--radius-sm);
+    background: var(--bg-input, var(--bg-hover));
+    color: var(--text-primary);
+    font-family: inherit;
+    font-size: var(--font-size-md);
+  }
+
+  .rename:focus-visible {
+    outline: var(--focus-outline);
+    outline-offset: 1px;
   }
 
   .diff {

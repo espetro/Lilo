@@ -26,4 +26,15 @@ final class QuitSourceTests: XCTestCase {
         XCTAssertEqual(QuitSource.describe(tool: "a secret a client sent", secondsAgo: 2, known: ["computer"]), "no agent tool ran")
         XCTAssertEqual(QuitSource.describe(tool: nil, secondsAgo: nil, known: ["computer"]), "no agent tool ran")
     }
+
+    /// The guard that keeps the background agent host alive: only the user's hand (⌘Q, a menu or Dock
+    /// click) or a system quit goes through; a bare Apple Event or a programmatic terminate does not.
+    func testOnlyAUserGestureIsAUserInitiatedQuit() {
+        XCTAssertTrue(QuitSource.isUserInitiatedQuit(eventType: .keyDown, isQuitKey: true), "⌘Q quits")
+        XCTAssertFalse(QuitSource.isUserInitiatedQuit(eventType: .keyDown, isQuitKey: false), "another key is no quit")
+        XCTAssertTrue(QuitSource.isUserInitiatedQuit(eventType: .leftMouseDown, isQuitKey: false), "a menu or Dock click quits")
+        XCTAssertTrue(QuitSource.isUserInitiatedQuit(eventType: .rightMouseUp, isQuitKey: false))
+        XCTAssertFalse(QuitSource.isUserInitiatedQuit(eventType: nil, isQuitKey: false), "a bare Apple Event or programmatic terminate keeps the host")
+        XCTAssertFalse(QuitSource.isUserInitiatedQuit(eventType: .otherMouseDown, isQuitKey: true), "a gesture that is not a quit click keeps the host")
+    }
 }

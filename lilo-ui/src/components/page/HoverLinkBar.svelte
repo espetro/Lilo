@@ -5,11 +5,12 @@
   import { springEase } from "../../lib/motion/spring";
   import { on } from "../../lib/bridge";
   import { getActiveTabId } from "../../stores/tabs.svelte";
+  import PeekGlyph from "../ui/PeekGlyph.svelte";
   import { getActiveSpaceId } from "../../stores/spaces.svelte";
   import { t } from "../../lib/i18n/state.svelte";
 
   let href = $state("");
-  let cmdDown = $state(false);
+  let keys = $state({ command: false, shift: false });
 
   // Swift pushes the hovered content link (empty string when none). Non-interactive pill.
   $effect(() =>
@@ -26,12 +27,17 @@
     void activeSpaceId;
     href = "";
   });
-  // Command-key state (from the native NSEvent monitor) flags "open in background tab".
+  // The link keys held (from the native NSEvent monitor) say what a click would do.
   $effect(() =>
-    on("commandKeyChanged", (data) => {
-      cmdDown = data.down ?? false;
+    on("linkModifiersChanged", (data) => {
+      keys = data;
     }),
   );
+  // Command opens a tab, behind unless Shift brings it forward; Shift alone peeks a web link.
+  const hint = $derived.by<"backgroundTab" | "newTab" | "peek" | null>(() => {
+    if (keys.command) return keys.shift ? "newTab" : "backgroundTab";
+    return keys.shift && /^https?:/i.test(href) ? "peek" : null;
+  });
 
   // Strip the scheme + www and split host from the rest so the domain reads crisp
   // while the path stays muted.
@@ -58,7 +64,9 @@
     out:fade={{ duration: prefersReducedMotion() ? 0 : 220, delay: 60, easing: cubicOut }}
   >
     <span class="host">{parts.host}</span><span class="rest">{parts.rest}</span>
-    {#if cmdDown}<span class="hint">↗ {t("hoverLinkBar.backgroundTab")}</span>{/if}
+    {#if hint}
+      <span class="hint">{#if hint === "peek"}<PeekGlyph size={11} />{:else}↗{/if} {t(`hoverLinkBar.${hint}`)}</span>
+    {/if}
   </div>
 {/if}
 
@@ -105,5 +113,9 @@
     border-left: 1px solid var(--chrome-overlay-border);
     color: var(--accent);
     font-weight: var(--font-weight-medium);
+  }
+
+  .hint :global(.peek-glyph) {
+    vertical-align: -1px;
   }
 </style>

@@ -282,14 +282,14 @@ struct BridgeEventCoalescer {
     /// pay one IPC per event, each force-flushing the pending patches.
     static let coalescedEvents: Set<String> = [
         "browserStatePatch", "trackersBlockedChanged", "downloadUpdated", "extensionsChanged", "contentInteraction",
-        "hoveredLinkChanged", "commandKeyChanged", "terminalActivity", "agentActivity", "conversationUpdate"
+        "hoveredLinkChanged", "linkModifiersChanged", "terminalActivity", "agentActivity", "conversationUpdate"
     ]
 
     /// Coalesced events with one buffered slot each: `trackersBlockedChanged` carries only the
     /// active tab's count, and `extensionsChanged` rows merge by id (see mergeExtensionRows).
     private static let singletonEvents: Set<String> = [
         "trackersBlockedChanged", "extensionsChanged", "contentInteraction", "hoveredLinkChanged",
-        "commandKeyChanged", "terminalActivity", "agentActivity"
+        "linkModifiersChanged", "terminalActivity", "agentActivity"
     ]
 
     /// Events whose payload is a full snapshot of one entity: a newer one replaces the buffered one

@@ -5,6 +5,7 @@
   import { springEase } from "../../lib/motion/spring";
   import { prefersReducedMotion } from "../../lib/motion/reducedMotion";
   import SiteFavicon from "../ui/SiteFavicon.svelte";
+  import PeekGlyph from "../ui/PeekGlyph.svelte";
   import TabLoader from "./TabLoader.svelte";
   import {
     dndItem,
@@ -207,11 +208,12 @@
     tabActions.switchTo(bookmark.id);
   }
 
-  function bookmarkAriaLabel(bookmark: { id: string; title?: string; customTitle?: string; url?: string; awaitingInputSince?: number }, unreadBadge: string): string {
+  function bookmarkAriaLabel(bookmark: { id: string; title?: string; customTitle?: string; url?: string; awaitingInputSince?: number; hasPeek?: boolean }, unreadBadge: string): string {
     return [
       bookmarkLabel(bookmark),
       bookmark.awaitingInputSince && bookmark.id !== activeTabId ? t("tabItem.terminalAttention") : "",
       unreadBadge === "dot" ? t("tabItem.unread") : unreadBadge ? t("tabItem.unreadCount", { count: unreadBadge }) : "",
+      bookmark.hasPeek ? t("tabItem.peekOpen") : "",
     ].filter(Boolean).join(", ");
   }
 
@@ -387,6 +389,9 @@
                     />
                   {/if}
                 </div>
+                {#if bookmark.hasPeek}
+                  <span class="peek-mark"><PeekGlyph size={10} /></span>
+                {/if}
                 {#if unreadBadge === "dot"}
                   <span class="unread-dot" aria-hidden="true"></span>
                 {:else if unreadBadge}
@@ -643,6 +648,15 @@
     font-feature-settings: "case";
     line-height: 14px;
     text-align: center;
+  }
+
+  /* The corner the unread badges leave free. */
+  .peek-mark {
+    position: absolute;
+    top: 3px;
+    left: 3px;
+    display: flex;
+    color: var(--text-muted);
   }
 
   .bookmark-editor {

@@ -1,0 +1,3 @@
+kind: Added
+body: A new "Keep agent tabs after restart" setting under Settings > Agents chooses whether agent folders and tabs persist across relaunches or are cleaned when Lilo starts
+time: 2026-12-08T00:15:00.000000-08:00

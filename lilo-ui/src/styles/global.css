@@ -348,6 +348,14 @@ html[data-sidebar-rail]:not([data-tabs-hidden])[data-tab-position='right'] {
   --tabs-right: calc(var(--sidebar-rail-width) + var(--content-inset));
 }
 
+/* The sidebar viewport is --sidebar-width plus the 8 px inset: under a 203 px sidebar, the divider's
+   search and sort buttons give way so the head keeps its room down to the rail's detent. Clear stays. */
+@container sidebar (width < 211px) {
+  .pinned-tab-divider-shell :is(.search-tabs, .list-options) {
+    display: none;
+  }
+}
+
 /* Hidden or floating over the page, the tabs leave it every edge. */
 html[data-tabs-hidden] {
   --tabs-left: var(--content-inset);

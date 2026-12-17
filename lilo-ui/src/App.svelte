@@ -523,6 +523,10 @@
       <deferred.default />
     {/await}
   {/if}
+
+  {#await import("./components/page/DeviceToolbar.svelte") then toolbar}
+    <toolbar.default />
+  {/await}
 </div>
 
 <style>
@@ -681,8 +685,9 @@
   }
 
   /* Painted with --sidebar-bg, which switches only at the midpoint: see-through while the background slides. */
-  .sidebar.swiping :global(:is(.pinned-tab-divider-shell, .favorites-section.pinned)) {
+  .sidebar.swiping :global(:is(.pinned-tab-divider-shell, .favorites-section.pinned, .favorites-section.pinned.scrolled)) {
     background: transparent;
+    backdrop-filter: none;
   }
 
   .sidebar.sidebar-hidden {

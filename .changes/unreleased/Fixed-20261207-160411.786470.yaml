@@ -1,0 +1,3 @@
+kind: Fixed
+body: Agent folders and tabs in the Agents space now survive quitting and reopening Lilo, instead of being swept when the next agent connects
+time: 2026-12-07T16:04:11.78647-08:00

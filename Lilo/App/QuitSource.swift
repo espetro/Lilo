@@ -6,7 +6,7 @@ import OSLog
 /// arguments never reach it, and the log stays on this Mac.
 @MainActor
 enum QuitSource {
-    private static let logger = Logger(liloCategory: "quit")
+    static let logger = Logger(liloCategory: "quit")
     private static var lastAgentTool: (name: String, at: Date)?
 
     static func noteAgentTool(_ name: String) {
@@ -16,16 +16,27 @@ enum QuitSource {
     static func log() {
         let appleEvent = NSAppleEventManager.shared().currentAppleEvent
         let senderPID = appleEvent?.attributeDescriptor(forKeyword: keySenderPIDAttr)?.int32Value
+        let event = NSApp.currentEvent
         let source = describe(
             isAppleEvent: appleEvent != nil,
             sender: senderPID.flatMap { NSRunningApplication(processIdentifier: $0)?.bundleIdentifier },
-            eventType: NSApp.currentEvent?.type,
+            eventType: event?.type,
             // By character, not key code: the Q key sits elsewhere on AZERTY.
-            isQuitKey: NSApp.currentEvent.map { $0.type == .keyDown && $0.charactersIgnoringModifiers?.lowercased() == "q" } ?? false
+            isQuitKey: event?.type == .keyDown && event?.charactersIgnoringModifiers?.lowercased() == "q"
         )
-        let tool = describe(tool: lastAgentTool?.name, secondsAgo: lastAgentTool.map { Date().timeIntervalSince($0.at) },
-                            known: Set(AgentTools.definitions.compactMap { $0["name"] as? String }))
+        let tool = describe(tool: lastAgentTool?.name, secondsAgo: lastAgentTool.map { Date().timeIntervalSince($0.at) }, known: AgentTools.toolNames)
         logger.notice("Quit requested by \(source, privacy: .public); \(tool, privacy: .public)")
+    }
+
+    /// A quit the user asked for (⌘Q, a menu or Dock click) goes through; a bare Apple Event or a
+    /// programmatic `terminate` has no event behind it and came from a script or an agent, so it may
+    /// be declined. The Dock's Quit arrives as an Apple Event carrying a click: the click is the user's hand.
+    static func isUserInitiatedQuit(eventType: NSEvent.EventType?, isQuitKey: Bool) -> Bool {
+        switch eventType {
+        case .keyDown: return isQuitKey
+        case .leftMouseDown, .leftMouseUp, .rightMouseDown, .rightMouseUp: return true
+        default: return false
+        }
     }
 
     static func describe(isAppleEvent: Bool, sender: String?, eventType: NSEvent.EventType?, isQuitKey: Bool) -> String {

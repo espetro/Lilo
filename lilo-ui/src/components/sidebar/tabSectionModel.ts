@@ -168,6 +168,15 @@ export function strippedTitle(title: string, name: string): string {
 	return title;
 }
 
+/** Whether the pinned area draws folded: its stored fold holds unless a drag is aiming into the
+ *  area, which opens it so the drop can aim inside. The fold keeps the active tab's row shown. */
+export function pinnedAreaCollapsed(
+	folded: boolean,
+	dragTargetsArea: boolean,
+): boolean {
+	return folded && !dragTargetsArea;
+}
+
 /** The gap between two rows, mirroring --sidebar-tab-row-gap. */
 export const VIRTUAL_ROW_GAP = 2;
 

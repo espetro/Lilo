@@ -1,6 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { bootChrome, sentCommands } from "./fakeHost";
 import { initialWorld, SPACE_1, SPACE_2 } from "./fixtures";
+import { tab, treeItem } from "../src/stores/testFixtures";
 
 const box = async (page: Page, selector: string) => {
 	const rect = await page.locator(selector).first().boundingBox();
@@ -129,4 +130,65 @@ test("the divider's search button opens the command bar in the Tabs scope", asyn
 
 	await expect(page.locator(".command-bar")).toBeVisible();
 	await expect(page.locator(".scope-token")).toHaveText("Tabs");
+});
+
+test("the pinned head folds and unfolds the pinned tabs, per Space", async ({ page }) => {
+	await bootChrome(page, initialWorld());
+	const head = page.locator(".pinned-head").first();
+	const pinned = page.locator('.pinned-list [data-tab-id="tab-home"]').first();
+	await expect(head).toBeVisible();
+	await expect(head).toHaveAttribute("aria-expanded", "true");
+	await expect(pinned).toBeVisible();
+
+	await head.click();
+	await expect(head).toHaveAttribute("aria-expanded", "false");
+	await expect(pinned).toBeHidden();
+	expect((await sentCommands(page)).some(
+		(command) => command.action === "setSetting"
+			&& command.payload.key === `sidebarPinnedFolded.${SPACE_1}`
+			&& command.payload.value === "true",
+	)).toBe(true);
+
+	await head.press("Enter");
+	await expect(head).toHaveAttribute("aria-expanded", "true");
+	await expect(pinned).toBeVisible();
+});
+
+test("a Space's stored pin fold hides its pinned rows until they are needed", async ({ page }) => {
+	const world = initialWorld();
+	world.settings = { [`sidebarPinnedFolded.${SPACE_1}`]: "true" };
+	await bootChrome(page, world);
+
+	const head = page.locator(".pinned-head").first();
+	await expect(head).toHaveAttribute("aria-expanded", "false");
+	await expect(page.locator('.pinned-list [data-tab-id="tab-home"]')).toBeHidden();
+});
+
+test("the folded pinned area keeps the active tab's row and its head still unfolds", async ({ page }) => {
+	const world = initialWorld();
+	world.activeTabBySpace[SPACE_1] = "tab-home";
+	world.settings = { [`sidebarPinnedFolded.${SPACE_1}`]: "true" };
+	world.tabsBySpace[SPACE_1].push(tab("tab-pinned-docs", SPACE_1, { title: "Pinned Docs", isPinned: true }));
+	world.treeItemsBySpace[SPACE_1].push(treeItem("tab-pinned-docs", SPACE_1, 1, "pinned"));
+	await bootChrome(page, world);
+
+	// The fold keeps the active row, like a folded tray's, and the other pinned rows hide.
+	const head = page.locator(".pinned-head").first();
+	await expect(head).toHaveAttribute("aria-expanded", "false");
+	await expect(page.locator('.pinned-list [data-tab-id="tab-home"]')).toBeVisible();
+	await expect(page.locator('.pinned-list [data-tab-id="tab-pinned-docs"]')).toBeHidden();
+
+	// The head is not dead: it still unfolds, even with a pinned tab in use.
+	await head.click();
+	await expect(head).toHaveAttribute("aria-expanded", "true");
+	await expect(page.locator('.pinned-list [data-tab-id="tab-pinned-docs"]')).toBeVisible();
+});
+
+test("the pinned head is absent while the Space holds no pinned tabs", async ({ page }) => {
+	const world = initialWorld();
+	world.tabsBySpace[SPACE_1] = world.tabsBySpace[SPACE_1].filter((t) => !t.isPinned);
+	world.treeItemsBySpace[SPACE_1] = world.treeItemsBySpace[SPACE_1].filter((item) => item.section !== "pinned");
+	await bootChrome(page, world);
+
+	await expect(page.locator(".pinned-head")).toHaveCount(0);
 });

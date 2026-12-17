@@ -45,6 +45,25 @@ final class ExtensionStorageTests: XCTestCase {
 
     // MARK: - Tests
 
+    func testLoadAllByProfileReturnsSortedInventoryAcrossProfiles() async throws {
+        let otherProfile = UUID()
+        try await dbPool.write { db in
+            try db.execute(
+                sql: "INSERT INTO profiles (id, name, isDefault, createdAt, modifiedAt) VALUES (?, ?, ?, ?, ?)",
+                arguments: [otherProfile.uuidString, "Other Profile", false, Date(), Date()]
+            )
+        }
+        let other = ExtensionStorage(profileId: otherProfile, dbPool: dbPool)
+        try await storage.store(id: "z-ext", name: "Zed", version: "1.0", path: "/tmp/zed", enabled: true)
+        try await storage.store(id: "a-ext", name: "Alpha", version: "1.0", path: "/tmp/alpha", enabled: false)
+        try await other.store(id: "m-ext", name: "Middle", version: "2.0", path: "/tmp/middle", enabled: true)
+
+        let all = try await ExtensionStorage.loadAllByProfile(dbPool: dbPool)
+        XCTAssertEqual(all[profileId.uuidString]?.map(\.id), ["a-ext", "z-ext"])
+        XCTAssertEqual(all[otherProfile.uuidString]?.map(\.id), ["m-ext"])
+        XCTAssertEqual(all[profileId.uuidString]?.first?.isEnabled, false)
+    }
+
     func testStoreExtension() async throws {
         let extensionId = "test-ext-1"
         let name = "Test Extension"

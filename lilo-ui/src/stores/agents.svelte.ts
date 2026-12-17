@@ -1,6 +1,6 @@
 import { on } from "../lib/bridge";
 import { agentActions, settingsActions } from "../lib/bridge/actions";
-import type { BridgeAgentClient, BridgeAgentMood } from "../lib/bridge/protocol";
+import type { BridgeAgentClient, BridgeAgentMood, BridgeBackgroundAgentTab } from "../lib/bridge/protocol";
 import { getAgentClientsSnapshot } from "./settings.svelte";
 
 let _clients = $state.raw<BridgeAgentClient[]>([]);
@@ -10,6 +10,7 @@ let _hiddenAgentsSpaceIds = $state.raw<string[]>([]);
 let _isolatedSpaceIds = $state.raw<string[]>([]);
 let _moods = $state.raw<Record<string, BridgeAgentMood>>({});
 let _actingTabIds = $state.raw(new Set<string>());
+let _backgroundTabs = $state.raw<BridgeBackgroundAgentTab[]>([]);
 // Names whose app icon was asked for once, so a name with no known app does not reload on every event.
 const _iconRequested = new Set<string>();
 
@@ -22,6 +23,9 @@ export function initAgentsStore(): void {
 		if (data.hiddenAgentsSpaceIds.join() !== _hiddenAgentsSpaceIds.join()) _hiddenAgentsSpaceIds = data.hiddenAgentsSpaceIds;
 		const isolated = data.isolatedSpaceIds ?? [];
 		if (isolated.join() !== _isolatedSpaceIds.join()) _isolatedSpaceIds = isolated;
+		const background = data.backgroundTabs ?? [];
+		if (background.length !== _backgroundTabs.length || background.some((tab, i) => tab !== _backgroundTabs[i]))
+			_backgroundTabs = background;
 		const acting = new Set(data.clients.flatMap((client) => client.actingTabIds));
 		if (acting.size !== _actingTabIds.size || [...acting].some((id) => !_actingTabIds.has(id))) _actingTabIds = acting;
 		// Between two calls a space keeps its mood while its agents still act, like the cursor.
@@ -63,3 +67,9 @@ export const isIsolatedAgentSpace = (spaceId: string): boolean => _isolatedSpace
 
 /** What the agents in the space act out now, none while they are idle. */
 export const getAgentMood = (spaceId: string): BridgeAgentMood | undefined => _moods[spaceId];
+
+/** Tabs of hidden Agents and isolated spaces, still holding their pages' memory. */
+export const getBackgroundAgentTabs = (): BridgeBackgroundAgentTab[] => _backgroundTabs;
+
+/** Asks the native side to close one, dropping its parked engine. */
+export const closeBackgroundAgentTab = (id: string): void => agentActions.closeBackgroundTab(id);

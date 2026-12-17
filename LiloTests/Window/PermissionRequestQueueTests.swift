@@ -162,6 +162,7 @@ final class PermissionRequestQueueTests: XCTestCase {
         let picking = await pollUntil { !window.pendingTabSharePickerRequests.isEmpty }
         XCTAssertTrue(picking)
         let events = BridgeEventRecorder(window.bridgeRouter)
+        window.bridgeRouter.resetInFlightCall()
 
         window.sendInitialState()
 

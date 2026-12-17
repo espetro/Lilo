@@ -114,6 +114,17 @@ final class ExtensionStorage: @unchecked Sendable {
         }
     }
 
+    /// Installed extensions of every profile, for inventory surfaces outside extension storage.
+    /// Rows are sorted so a plugin sees a stable list rather than database order.
+    static func loadAllByProfile(dbPool: DatabasePool) async throws -> [String: [InstalledExtension]] {
+        try await dbPool.read { db in
+            let rows = try StoredExtension.fetchAll(db)
+            return Dictionary(grouping: rows, by: \.profileId).mapValues { stored in
+                stored.map(\.installedExtension).sorted { $0.id < $1.id }
+            }
+        }
+    }
+
     /// Delete an extension by ID from the current profile, with its user scripts.
     func delete(id: String) async throws {
         try await dbPool.write { db in

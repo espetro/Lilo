@@ -1,0 +1,3 @@
+kind: Fixed
+body: 'The update check compared dated release tags by date alone, ignoring the version: a newer version line could go unnoticed, and an older version with a later date could be offered as an update'
+time: 2026-12-08T00:46:15.543287Z

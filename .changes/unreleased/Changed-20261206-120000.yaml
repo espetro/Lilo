@@ -1,0 +1,3 @@
+kind: Changed
+body: 'Each plugin permission is now a two-way switch in Settings, Plugins: a revoked capability can be granted back without disabling and re-enabling the plugin'
+time: 2026-12-06T12:00:00.000000Z

@@ -48,19 +48,8 @@ extension MainWindowController {
             parent: window
         )
         popup.canOpenInSplit = canSplit(beside: openerTabId)
-        popup.onOpenAsTab = { [weak self] popup, inSplit in self?.openPopupAsTab(popup, inSplit: inSplit) }
-        popup.onClose = { [weak self] popup in
-            guard let self else { return }
-            pagePopups[popup.engine.id] = nil
-            if let extensionWindow = popup.extensionWindow { tabManager.extensionRegistry?.controller.didCloseWindow(extensionWindow) }
-            updateAndEmit(popup.openerTabId) { $0.hasPopup = self.pagePopups.values.contains { $0.openerTabId == popup.openerTabId } }
-            // A dismissed peek hands the keyboard back to the page or terminal it covered.
-            if popup.peekView != nil, popup.openerTabId == tabManager.activeOpenTabId,
-               let view = tabManager.loadedContentView(forTabId: popup.openerTabId) {
-                focusContent(view)
-            }
-        }
-        pagePopups[engine.id] = popup
+        popup.peekView?.surfaceColor = currentContentSurfaceColor
+        adoptPagePopup(popup)
         // Extensions see a popup window holding one tab, so content scripts can message it. Never a
         // private one: no extension is granted private data.
         if let registry = tabManager.extensionRegistry, !engine.isPrivateBrowsing {
@@ -74,16 +63,78 @@ extension MainWindowController {
             popup.extensionWindow = extensionWindow
             registry.controller.didOpenWindow(extensionWindow)
         }
-        updateAndEmit(openerTabId) { $0.hasPopup = true }
+        emitPopupState(openerTabId)
         refreshPagePeeks()
         return popup
     }
 
-    /// Opens `url` in a Peek over `sourceTabId`, in that tab's data store. A window shows one link peek
-    /// at a time: any other one closes, its page torn down. A page's own popups stay.
+    /// Answers the popup's buttons and its closing in this window.
+    private func adoptPagePopup(_ popup: PagePopupController) {
+        popup.onOpenAsTab = { [weak self] popup, inSplit in self?.openPopupAsTab(popup, inSplit: inSplit) }
+        popup.onClose = { [weak self] popup in
+            guard let self else { return }
+            pagePopups[popup.engine.id] = nil
+            if let extensionWindow = popup.extensionWindow { tabManager.extensionRegistry?.controller.didCloseWindow(extensionWindow) }
+            emitPopupState(popup.openerTabId)
+            // A dismissed peek hands the keyboard back to the page or terminal it covered.
+            if popup.peekView != nil, popup.openerTabId == tabManager.activeOpenTabId,
+               let view = tabManager.loadedContentView(forTabId: popup.openerTabId) {
+                focusContent(view)
+            }
+        }
+        pagePopups[popup.engine.id] = popup
+    }
+
+    /// A tab moving to another window takes its Peeks along.
+    func handOverPeeks(of tabId: UUID, to heir: MainWindowController) {
+        for (id, popup) in pagePopups where popup.openerTabId == tabId && popup.peekView != nil {
+            pagePopups[id] = nil
+            popup.peekView?.removeFromSuperview()
+            heir.adoptPagePopup(popup)
+            heir.configureEngineIfNeeded(popup.engine)
+            popup.extensionWindow?.tabManager = heir.tabManager
+            popup.extensionWindow?.activeAdapter?.tabManager = heir.tabManager
+        }
+        heir.refreshPagePeeks()
+    }
+
+    /// What the tab's row says floats from it: any popup, and a Peek in particular.
+    private func emitPopupState(_ tabId: UUID) {
+        let popups = pagePopups.values.filter { $0.openerTabId == tabId }
+        updateAndEmit(tabId) {
+            $0.hasPopup = !popups.isEmpty
+            $0.hasPeek = popups.contains { $0.peekView != nil }
+        }
+    }
+
+    /// Closes the Peeks over `tabId` before the chrome takes its page elsewhere, which they would hide.
+    func closePeeks(over tabId: UUID?) {
+        pagePopups.values.filter { $0.openerTabId == tabId && $0.peekView != nil }.forEach { $0.requestClose() }
+    }
+
+    /// A hidden Peek sleeps and wakes with its tab, unless its page plays, calls or holds a Web Lock.
+    func followOpenerSleep(_ openerTabId: UUID, isSleeping: Bool) {
+        for popup in pagePopups.values where popup.openerTabId == openerTabId {
+            guard let peek = popup.peekView, unsafe peek.superview == nil else { continue }
+            let engine = popup.engine
+            guard isSleeping else {
+                engine.resume()
+                continue
+            }
+            guard !engine.isLoading, !engine.hasActiveMedia, !engine.callControls.hasPeerConnection else { continue }
+            WebViewPrivateAccessors(engine.wkWebView).callAsyncWithoutUserGesture(CompositeFreezer.webLockCheck, arguments: [:], in: PageWorld.bridgeWorld) { [weak peek, weak engine] error in
+                // The page answers later: a Peek shown meanwhile stays awake.
+                guard error == nil, let peek, unsafe peek.superview == nil else { return }
+                engine?.freeze()
+            }
+        }
+    }
+
+    /// Opens `url` in a Peek over `sourceTabId`, in that tab's data store. A tab holds one link peek
+    /// at a time: its other one closes, its page torn down. Other tabs' peeks and a page's own popups stay.
     @discardableResult
     func openLinkPeek(_ url: URL, from sourceTabId: UUID) -> PagePopupController {
-        pagePopups.values.filter(\.isLinkPeek).forEach { $0.close() }
+        pagePopups.values.filter { $0.isLinkPeek && $0.openerTabId == sourceTabId }.forEach { $0.close() }
         let engine = context.engineFactory.createTab(configuration: .init(
             dataStore: tabManager.dataStore(forTab: sourceTabId, nativeConfiguration: nil),
             tabId: nil,
@@ -175,6 +226,7 @@ extension MainWindowController {
             peek.autoresizingMask = [.width, .height]
             contentContainerView.addSubview(peek, positioned: .above, relativeTo: nil)
             if isNew {
+                popup.engine.resume()
                 peek.present()
                 popup.engine.didShow()
             }
