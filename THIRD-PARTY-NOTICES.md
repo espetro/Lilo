@@ -20,6 +20,11 @@ Declared in `project.yml` and `Package.swift`, pinned in `Package.resolved`.
   components Sparkle bundles: bsdiff/bspatch (BSD-2-Clause), sais-lite (MIT),
   ed25519 (zlib) and SUSignatureVerifier (BSD-2-Clause)
 
+### json-render
+
+- https://github.com/vercel-labs/json-render (`JSONRenderCore` in `PluginCore`)
+- License: Apache License 2.0 - Copyright 2025 Vercel Inc.
+
 ## WebKit (Lilo's fork)
 
 - Built from the fork commit pinned in the `Makefile` (`make webkit-fork`), https://github.com/Alexays/WebKit,

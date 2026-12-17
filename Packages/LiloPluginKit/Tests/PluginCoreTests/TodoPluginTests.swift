@@ -68,6 +68,8 @@ final class TodoPluginTests: XCTestCase {
         XCTAssertEqual(stored?.objectValue?["items"]?.arrayValue?.count, 1)
         let update = await host.latestPanelUpdate
         XCTAssertEqual(update?["badge"], .string("1"))
+        let pushedView = try XCTUnwrap(update?["view"])
+        XCTAssertTrue(PluginCatalog.isValid(pushedView), "pushed view must be a valid flat spec: \(pushedView)")
         let text = try XCTUnwrap(update?.debugDescription)
         XCTAssertTrue(text.contains("Ship panels"), text)
         XCTAssertTrue(text.contains("Add a task"), text)

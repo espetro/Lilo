@@ -108,31 +108,45 @@ function updateItem(id, patch) {
     return item;
 }
 
-function itemRow(item) {
-    return {
-        type: "row",
-        children: [
-            { type: "button", title: item.done ? "↺" : "✓", action: "toggle:" + item.id },
-            { type: "text", text: (item.done ? "Done: " : "") + item.title }
-        ]
-    };
-}
-
-function panelView(state) {
+function panelSpec(state) {
     const open = state.items.filter(item => !item.done);
-    const children = [
-        {
-            type: "row",
-            children: [
-                { type: "input", name: "task", placeholder: "Add a task", action: "add" },
-                { type: "button", title: "Add", action: "add" }
-            ]
+    const children = ["inputRow", "summary"];
+    const elements = {
+        root: { type: "column", children },
+        inputRow: { type: "row", children: ["taskInput", "addButton"] },
+        taskInput: {
+            type: "input",
+            props: { name: "task", placeholder: "Add a task", value: { $bindState: "/inputs/task" } },
+            on: { commit: { action: "panelAction", params: { action: "add" } } }
         },
-        { type: "text", text: open.length ? open.length + (open.length === 1 ? " task open" : " tasks open") : "No open tasks." }
-    ];
-    for (const item of state.items.slice(-6)) children.push(itemRow(item));
-    if (state.items.length > 6) children.push({ type: "text", text: "Showing the latest six tasks." });
-    return { type: "column", children };
+        addButton: {
+            type: "button",
+            props: { title: "Add" },
+            on: { press: { action: "panelAction", params: { action: "add" } } }
+        },
+        summary: {
+            type: "text",
+            props: { text: open.length ? open.length + (open.length === 1 ? " task open" : " tasks open") : "No open tasks." }
+        }
+    };
+    for (const item of state.items.slice(-6)) {
+        const rowKey = "row-" + item.id;
+        const toggleKey = "toggle-" + item.id;
+        const titleKey = "title-" + item.id;
+        children.push(rowKey);
+        elements[rowKey] = { type: "row", children: [toggleKey, titleKey] };
+        elements[toggleKey] = {
+            type: "button",
+            props: { title: item.done ? "↺" : "✓" },
+            on: { press: { action: "panelAction", params: { action: "toggle:" + item.id } } }
+        };
+        elements[titleKey] = { type: "text", props: { text: (item.done ? "Done: " : "") + item.title } };
+    }
+    if (state.items.length > 6) {
+        children.push("moreText");
+        elements.moreText = { type: "text", props: { text: "Showing the latest six tasks." } };
+    }
+    return { root: "root", elements, state: { inputs: { task: "" } } };
 }
 
 function syncPanel() {
@@ -142,7 +156,7 @@ function syncPanel() {
         panel: "tasks",
         title: "Tasks",
         badge: open ? String(open) : null,
-        view: panelView(state)
+        view: panelSpec(state)
     });
 }
 

@@ -1,13 +1,19 @@
 {
-  "type": "column",
-  "children": [
-    { "type": "text", "text": "No tasks yet." },
-    {
-      "type": "row",
-      "children": [
-        { "type": "input", "name": "task", "placeholder": "Add a task", "action": "add" },
-        { "type": "button", "title": "Add", "action": "add" }
-      ]
+  "root": "root",
+  "elements": {
+    "root": { "type": "column", "children": ["emptyText", "inputRow"] },
+    "emptyText": { "type": "text", "props": { "text": "No tasks yet." } },
+    "inputRow": { "type": "row", "children": ["taskInput", "addButton"] },
+    "taskInput": {
+      "type": "input",
+      "props": { "name": "task", "placeholder": "Add a task", "value": { "$bindState": "/inputs/task" } },
+      "on": { "commit": { "action": "panelAction", "params": { "action": "add" } } }
+    },
+    "addButton": {
+      "type": "button",
+      "props": { "title": "Add" },
+      "on": { "press": { "action": "panelAction", "params": { "action": "add" } } }
     }
-  ]
+  },
+  "state": { "inputs": { "task": "" } }
 }

@@ -11,6 +11,15 @@
       }
     },
     {
+      "identity" : "json-render",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/vercel-labs/json-render",
+      "state" : {
+        "revision" : "c926907855d95dde328264350ac5464b60be201d",
+        "version" : "0.23.2"
+      }
+    },
+    {
       "identity" : "sparkle",
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/sparkle-project/Sparkle",

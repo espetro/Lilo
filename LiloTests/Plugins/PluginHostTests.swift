@@ -305,11 +305,26 @@ final class PluginHostTests: XCTestCase {
         let folder = userRoot.appendingPathComponent("stub")
         let panels = folder.appendingPathComponent("panels", isDirectory: true)
         try FileManager.default.createDirectory(at: panels, withIntermediateDirectories: true)
-        try #"{"type":"text","text":"Static tasks"}"#.write(to: panels.appendingPathComponent("tasks.json"), atomically: true, encoding: .utf8)
+        try #"{"root":"root","elements":{"root":{"type":"text","props":{"text":"Static tasks"}}}}"#.write(to: panels.appendingPathComponent("tasks.json"), atomically: true, encoding: .utf8)
         try StubPlugin.write(at: folder, manifest: [
             "capabilities": ["panel:notch"],
             "contributes": ["panels": ["tasks": ["title": "Tasks"]]]
         ])
+    }
+
+    private func panelTextSpec(_ text: String) -> JSONValue {
+        .object([
+            "root": .string("root"),
+            "elements": .object([
+                "root": .object(["type": .string("text"), "props": .object(["text": .string(text)])])
+            ])
+        ])
+    }
+
+    private func panelText(_ row: [String: Any]) -> String? {
+        let view = row["view"] as? [String: Any]
+        let root = (view?["elements"] as? [String: Any])?[view?["root"] as? String ?? ""]
+        return ((root as? [String: Any])?["props"] as? [String: Any])?["text"] as? String
     }
 
     func testPanelRowsUseTheStaticViewThenThePluginLivePatch() async throws {
@@ -324,7 +339,7 @@ final class PluginHostTests: XCTestCase {
         XCTAssertEqual(row["title"] as? String, "Tasks")
         XCTAssertEqual(row["slot"] as? String, "footer")
         XCTAssertEqual(row["open"] as? Bool, false)
-        XCTAssertEqual((row["view"] as? [String: Any])?["text"] as? String, "Static tasks")
+        XCTAssertEqual(panelText(row), "Static tasks")
         XCTAssertNil(row["badge"])
 
         let api = try api(for: host)
@@ -332,7 +347,7 @@ final class PluginHostTests: XCTestCase {
             "panel": .string("tasks"),
             "badge": .string("2"),
             "title": .string("Tasks today"),
-            "view": .object(["type": .string("text"), "text": .string("Two left")])
+            "view": panelTextSpec("Two left")
         ]))
         XCTAssertEqual(update, .success(.null))
 
@@ -340,7 +355,7 @@ final class PluginHostTests: XCTestCase {
         row = try XCTUnwrap(rows.first)
         XCTAssertEqual(row["title"] as? String, "Tasks today")
         XCTAssertEqual(row["badge"] as? String, "2")
-        XCTAssertEqual((row["view"] as? [String: Any])?["text"] as? String, "Two left")
+        XCTAssertEqual(panelText(row), "Two left")
     }
 
     func testPanelSlotAndOpenStatePersistWhileUndeclaredPanelsCannotAppear() async throws {
@@ -357,7 +372,7 @@ final class PluginHostTests: XCTestCase {
         let api = try api(for: host)
         _ = await api.handle("panel.update", params: .object([
             "panel": .string("spy"),
-            "view": .object(["type": .string("text"), "text": .string("not declared")])
+            "view": panelTextSpec("not declared")
         ]))
         XCTAssertFalse(host.pluginPanelRows().contains { ($0["panelID"] as? String) == "spy" })
 
@@ -520,7 +535,7 @@ final class PluginHostTests: XCTestCase {
         let folder = userRoot.appendingPathComponent("stub")
         let panel = folder.appendingPathComponent("panels/tasks.json")
         try FileManager.default.createDirectory(at: panel.deletingLastPathComponent(), withIntermediateDirectories: true)
-        try #"{"type":"text","text":"Open tasks"}"#.write(to: panel, atomically: true, encoding: .utf8)
+        try #"{"root":"root","elements":{"root":{"type":"text","props":{"text":"Open tasks"}}}}"#.write(to: panel, atomically: true, encoding: .utf8)
         try StubPlugin.write(at: folder, manifest: [
             "capabilities": ["panel:notch"],
             "contributes": [

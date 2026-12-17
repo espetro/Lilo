@@ -200,7 +200,12 @@ final class PluginHostAPITests: XCTestCase {
             adapters: PluginHostAdapters(updatePanel: { plugin, panel, update in updates.record(plugin, panel, update) }),
             granted: { [] }
         )
-        let view: JSONValue = .object(["type": .string("text"), "text": .string("Open tasks")])
+        let view: JSONValue = .object([
+            "root": .string("root"),
+            "elements": .object([
+                "root": .object(["type": .string("text"), "props": .object(["text": .string("Open tasks")])])
+            ])
+        ])
         let denied = await deniedAPI.handle("panel.update", params: params(["panel": .string("tasks"), "view": view]))
         XCTAssertEqual(denied, .failure(.capabilityNotGranted))
 

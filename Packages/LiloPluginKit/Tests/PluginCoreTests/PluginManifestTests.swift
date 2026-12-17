@@ -81,13 +81,22 @@ final class PluginManifestTests: XCTestCase {
         let folder = plugin("paneled")
         let panels = folder.appendingPathComponent("panels", isDirectory: true)
         try FileManager.default.createDirectory(at: panels, withIntermediateDirectories: true)
-        try #"{"type":"column","children":[{"type":"text","text":"Open tasks"},{"type":"button","title":"Add","action":"add"}]}"#
+        try #"{"root":"root","elements":{"root":{"type":"column","children":["status","add"]},"status":{"type":"text","props":{"text":"Open tasks"}},"add":{"type":"button","props":{"title":"Add"},"on":{"press":{"action":"panelAction","params":{"action":"add"}}}}}}"#
             .write(to: panels.appendingPathComponent("tasks.json"), atomically: true, encoding: .utf8)
         let manifest = try StubPlugin.write(at: folder, manifest: [
             "capabilities": ["panel:notch"],
             "contributes": ["panels": ["tasks": ["title": "Tasks"]]]
         ])
         XCTAssertEqual(manifest.contributes.panels["tasks"]?.title, "Tasks")
+
+        try #"{"type":"column","children":[{"type":"text","text":"Legacy tree"}]}"#
+            .write(to: panels.appendingPathComponent("tasks.json"), atomically: true, encoding: .utf8)
+        XCTAssertThrowsError(try PluginManifest.load(at: folder)) {
+            guard case PluginManifestError.invalidField(let field) = $0 else {
+                return XCTFail("expected invalidField, got \($0)")
+            }
+            XCTAssertEqual(field, "contributes.panels.tasks")
+        }
 
         XCTAssertThrowsError(try StubPlugin.write(at: plugin("panel-no-capability"), manifest: [
             "contributes": ["panels": ["tasks": ["title": "Tasks"]]]
